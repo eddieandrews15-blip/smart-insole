@@ -1,0 +1,1889 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Smart Insole</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2a78d6">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Smart Insole">
+
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: phone-first instrument panel. Sticky status header, one column of sensor cards
+   (two on desktop), bottom tab bar. Data colors: zones = categorical, activity = one-hue effort ramp. */
+:root {
+  --bg: #eef1f5;
+  --surface: #fcfdfe;
+  --surface-2: #f3f5f8;
+  --ink: #0f1720;
+  --ink-2: #4a5563;
+  --muted: #6f7988;
+  --line: #dde2e9;
+  --line-strong: #c3cad4;
+  --accent: #2a78d6;
+  --accent-ink: #ffffff;
+  --accent-soft: #e3eefb;
+  --z-heel: #eb6834;
+  --z-arch: #1baf7a;
+  --z-ball: #eda100;
+  --z-toe: #e87ba4;
+  --a-stand: #86b6ef;
+  --a-walk: #3987e5;
+  --a-run: #184f95;
+  --a-off: #d3d8df;
+  --good: #0ca30c;
+  --good-ink: #006300;
+  --warn: #fab219;
+  --warn-ink: #7a5000;
+  --crit: #d03b3b;
+  --shadow: 0 1px 2px rgba(15, 23, 32, .06), 0 4px 16px rgba(15, 23, 32, .05);
+  --font-display: "Archivo", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --r: 14px;
+  --on-data: #0f1720;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b0e12; --surface: #151a20; --surface-2: #1b2128; --ink: #eef2f6; --ink-2: #b4bdc8;
+    --muted: #8a94a1; --line: #252c34; --line-strong: #353e49; --accent: #3987e5; --accent-ink: #ffffff;
+    --accent-soft: #16263b; --z-heel: #d95926; --z-arch: #199e70; --z-ball: #c98500; --z-toe: #d55181;
+    --a-stand: #1c5cab; --a-walk: #3987e5; --a-run: #86b6ef; --a-off: #3a424c; --good-ink: #2fc22f;
+    --warn-ink: #fab219; --shadow: 0 1px 2px rgba(0, 0, 0, .4); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b0e12; --surface: #151a20; --surface-2: #1b2128; --ink: #eef2f6; --ink-2: #b4bdc8;
+  --muted: #8a94a1; --line: #252c34; --line-strong: #353e49; --accent: #3987e5; --accent-ink: #ffffff;
+  --accent-soft: #16263b; --z-heel: #d95926; --z-arch: #199e70; --z-ball: #c98500; --z-toe: #d55181;
+  --a-stand: #1c5cab; --a-walk: #3987e5; --a-run: #86b6ef; --a-off: #3a424c; --good-ink: #2fc22f;
+  --warn-ink: #fab219; --shadow: 0 1px 2px rgba(0, 0, 0, .4); color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { background: var(--bg); color: var(--ink); }
+body { font-family: var(--font-body); font-size: 15px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+button, input, select { font: inherit; color: inherit; }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+p { margin: 0; }
+.mono { font-family: var(--font-mono); }
+.num { font-variant-numeric: tabular-nums; }
+.gutter { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 1080px; margin: 0 auto; }
+
+/* ---------- header ---------- */
+.topbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.topbar .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 10px; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand svg { flex: none; }
+.brand h1 { font-family: var(--font-display); font-stretch: 82%; font-weight: 750; font-size: 21px; letter-spacing: -.01em; line-height: 1; }
+.brand small { display: block; font-family: var(--font-mono); font-size: 11px; color: var(--muted); letter-spacing: .04em; margin-top: 3px; }
+.pill { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 999px; background: var(--surface);
+  border: 1px solid var(--line); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); }
+.pill[data-state="ble"] .dot { background: var(--good); box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 25%, transparent); }
+.pill[data-state="demo"] .dot { background: var(--warn); }
+.pill[data-state="connecting"] .dot, .pill[data-state="reconnecting"] .dot { background: var(--accent); animation: blink 1s infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+
+.banner { background: var(--accent-soft); border-bottom: 1px solid var(--line); font-size: 13px; color: var(--ink-2); }
+.banner .wrap { padding-block: 7px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.banner b { color: var(--ink); }
+
+/* ---------- layout ---------- */
+main .wrap { padding-block: 16px 120px; }
+.tab { display: grid; gap: 14px; }
+.grid2 { display: grid; gap: 14px; grid-template-columns: 1fr; }
+@media (min-width: 860px) { .grid2 { grid-template-columns: 1fr 1fr; } .span2 { grid-column: span 2; } }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; box-shadow: var(--shadow); min-width: 0; }
+.card-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.card-h h2 { font-size: 15px; font-weight: 700; }
+.eyebrow { font-family: var(--font-mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.note { font-size: 13px; color: var(--ink-2); }
+.muted { color: var(--muted); }
+
+/* ---------- buttons & inputs ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 16px; border-radius: 10px;
+  border: 1px solid var(--line-strong); background: var(--surface); font-weight: 600; font-size: 14px; cursor: pointer; }
+.btn:hover { background: var(--surface-2); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary:hover { filter: brightness(1.06); }
+.btn.small { min-height: 34px; padding: 0 12px; font-size: 13px; }
+.btn.danger { color: var(--crit); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn:focus-visible, .seg button:focus-visible, .tabbar button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.field { display: grid; gap: 5px; min-width: 0; }
+.field label { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.input { width: 100%; min-height: 40px; padding: 8px 11px; border-radius: 9px; border: 1px solid var(--line-strong); background: var(--surface); }
+.seg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); }
+.seg button { border: 0; background: transparent; padding: 6px 12px; border-radius: 7px; font-weight: 600; font-size: 13px; cursor: pointer; color: var(--ink-2); }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+.switch { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.switch input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--accent); }
+
+/* ---------- connect card ---------- */
+.connect { display: grid; gap: 12px; }
+.connect h2 { font-family: var(--font-display); font-stretch: 85%; font-weight: 700; font-size: 22px; }
+.msg { font-size: 13px; padding: 10px 12px; border-radius: 9px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-2); }
+.msg[data-kind="error"] { border-color: color-mix(in srgb, var(--crit) 45%, var(--line)); }
+.msg b { color: var(--ink); }
+
+.strip { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-family: var(--font-mono); font-size: 12px; color: var(--ink-2); }
+.strip span b { color: var(--ink); font-weight: 500; }
+
+/* ---------- activity + metrics ---------- */
+.now { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.now-label { display: flex; align-items: center; gap: 12px; }
+.now-swatch { width: 14px; height: 40px; border-radius: 4px; background: var(--a-off); }
+.now-label strong { font-family: var(--font-display); font-stretch: 75%; font-weight: 800; font-size: 40px; line-height: 1; letter-spacing: -.01em; }
+.now-label span { display: block; font-size: 13px; color: var(--ink-2); margin-top: 2px; }
+
+.metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 720px) { .metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.metric { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 13px 14px 12px; display: grid; gap: 4px; align-content: start; min-width: 0; }
+.metric .v { font-family: var(--font-display); font-stretch: 72%; font-weight: 750; font-size: 44px; line-height: .95; letter-spacing: -.015em; font-variant-numeric: tabular-nums; }
+.metric .v small { font-family: var(--font-body); font-stretch: 100%; font-size: 13px; font-weight: 600; color: var(--muted); margin-left: 4px; letter-spacing: 0; }
+.metric .s { font-size: 12px; color: var(--ink-2); }
+.minibar { display: flex; gap: 2px; height: 6px; border-radius: 3px; overflow: hidden; margin-top: 4px; background: var(--surface-2); }
+.minibar i { display: block; height: 100%; }
+
+/* ---------- foot map + share ---------- */
+.footwrap { display: grid; grid-template-columns: minmax(140px, 210px) 1fr; gap: 16px; align-items: center; }
+.footwrap svg { width: 100%; height: auto; max-width: 100%; }
+.foot-outline { fill: var(--surface-2); stroke: var(--line-strong); stroke-width: 2; }
+.zone-ring { fill: none; stroke: var(--surface); stroke-width: 3; }
+.zone-lbl { font-family: var(--font-body); font-size: 21px; font-weight: 700; fill: var(--ink); }
+.zone-pin { font-family: var(--font-mono); font-size: 16px; fill: var(--muted); }
+.shares { display: grid; gap: 11px; min-width: 0; }
+@media (max-width: 520px) {
+  .footwrap { grid-template-columns: 112px 1fr; gap: 12px; }
+  .share-row { grid-template-columns: 44px 1fr 34px; gap: 7px; font-size: 12px; }
+  .share-row .pct { font-size: 12px; }
+}
+.share-row { display: grid; grid-template-columns: 52px 1fr 44px; gap: 10px; align-items: center; font-size: 13px; }
+.share-row .track { height: 12px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.share-row .fill { height: 100%; border-radius: 0 4px 4px 0; width: 0; transition: width .4s ease; }
+.share-row .pct { text-align: right; font-family: var(--font-mono); font-size: 13px; }
+.share-row .nm { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.sw { width: 9px; height: 9px; border-radius: 2px; flex: none; display: inline-block; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ---------- trace ---------- */
+.trace { width: 100%; height: 170px; display: block; }
+
+/* ---------- activity time ---------- */
+.stack { display: flex; gap: 2px; height: 16px; border-radius: 5px; overflow: hidden; background: var(--surface-2); }
+.stack i { display: block; height: 100%; transition: flex-grow .4s ease; }
+.acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; margin-top: 12px; }
+@media (min-width: 720px) { .acts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.act { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; align-items: center; }
+.act .sw { grid-row: span 2; width: 10px; height: 26px; }
+.act b { font-family: var(--font-display); font-stretch: 80%; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.05; }
+.act span { font-size: 12px; color: var(--ink-2); }
+
+/* ---------- session ---------- */
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+@media (min-width: 720px) { .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.stat .k { font-size: 12px; color: var(--ink-2); }
+.stat .v { font-family: var(--font-display); font-stretch: 78%; font-weight: 700; font-size: 26px; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.stat .v small { font-family: var(--font-body); font-stretch: 100%; font-size: 12px; color: var(--muted); font-weight: 600; margin-left: 3px; }
+.chart { width: 100%; height: auto; display: block; overflow: visible; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .axis { stroke: var(--line-strong); stroke-width: 1; }
+.chart text { font-family: var(--font-mono); font-size: 11px; fill: var(--muted); }
+.chart .lbl { fill: var(--ink-2); }
+.chart .empty { font-family: var(--font-body); font-size: 13px; fill: var(--muted); }
+.fat { width: 100%; border-collapse: collapse; font-size: 13px; }
+.fat th, .fat td { padding: 9px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+.fat th { font-size: 11px; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 500; }
+.fat td.n { font-family: var(--font-mono); text-align: right; white-space: nowrap; }
+.chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; border: 1px solid var(--line-strong); color: var(--ink-2); white-space: nowrap; }
+.chip.watch { border-color: color-mix(in srgb, var(--warn) 70%, var(--line)); color: var(--warn-ink); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.chip.ok { border-color: color-mix(in srgb, var(--good) 50%, var(--line)); color: var(--good-ink); }
+.scroll-x { overflow-x: auto; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 12px; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.tbl th, .tbl td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.tbl th { color: var(--muted); font-weight: 500; }
+.tbl th:first-child, .tbl td:first-child { text-align: left; }
+.exports { display: grid; gap: 10px; }
+.export { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.export:last-child { border-bottom: 0; }
+.export div:first-child { min-width: 0; }
+.export b { display: block; font-size: 14px; }
+
+/* ---------- trends ---------- */
+.sess { display: grid; gap: 0; }
+.sess-row { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); align-items: center; }
+.sess-row:last-child { border-bottom: 0; }
+.sess-row .when { font-weight: 700; font-size: 14px; }
+.sess-row .meta { font-size: 12px; color: var(--ink-2); }
+.sess-row .minibar { grid-column: 1 / -1; height: 8px; }
+.tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 5px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-2); margin-left: 6px; vertical-align: 1px; }
+.empty-state { display: grid; gap: 10px; justify-items: start; padding: 6px 0; }
+
+/* ---------- setup ---------- */
+.map { width: 100%; border-collapse: collapse; font-size: 13px; }
+.map th, .map td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+.map th { font-size: 11px; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 500; }
+.map input { width: 72px; min-height: 34px; padding: 4px 8px; }
+.rawbar { position: relative; height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; min-width: 60px; }
+.rawbar i { position: absolute; inset: 0 auto 0 0; width: 0; }
+.cal { display: grid; gap: 10px; }
+.cal-item { display: flex; gap: 12px; justify-content: space-between; align-items: center; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.cal-item:last-child { border-bottom: 0; }
+.cal-item > div:first-child { min-width: 0; flex: 1 1 220px; }
+.cal-item b { display: block; }
+.adv { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+ol.steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13px; color: var(--ink-2); }
+
+/* ---------- tab bar ---------- */
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid var(--line);
+  padding: 6px max(16px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.tabbar .in { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.tabbar button { border: 0; background: transparent; display: grid; justify-items: center; gap: 2px; padding: 6px 4px; border-radius: 10px;
+  font-size: 11px; font-weight: 600; color: var(--muted); cursor: pointer; }
+.tabbar button svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tabbar button[aria-selected="true"] { color: var(--accent); background: var(--accent-soft); }
+@media (min-width: 860px) {
+  .tabbar { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); border: 1px solid var(--line);
+    border-radius: 16px; padding: 6px; box-shadow: var(--shadow); width: 480px; }
+}
+
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(86px + env(safe-area-inset-bottom, 0px)); z-index: 40;
+  background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 14px; font-weight: 600; max-width: calc(100% - 32px); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+
+
+<header class="topbar">
+  <div class="wrap gutter">
+    <div class="brand">
+      <svg width="22" height="40" viewBox="0 0 200 440" aria-hidden="true"><path d="M100 425C60 425 45 395 47 355C49 320 58 290 62 255C66 220 50 190 42 160C34 130 30 95 36 65C44 25 80 12 110 14C140 16 165 35 170 70C176 110 168 150 160 190C152 230 150 270 150 310C150 360 150 395 130 415C120 423 110 425 100 425Z" fill="none" stroke="var(--ink)" stroke-width="18"/><circle cx="100" cy="368" r="26" fill="var(--z-heel)"/><circle cx="84" cy="150" r="24" fill="var(--z-ball)"/></svg>
+      <div><h1>Smart Insole</h1><small>GAIT · 4-ZONE PRESSURE · BLE</small></div>
+    </div>
+    <div class="pill" id="connPill" data-state="idle" role="status"><span class="dot"></span><span id="connText">Not connected</span></div>
+  </div>
+</header>
+<div class="banner" id="demoBanner" hidden><div class="wrap gutter"><b>Demo data.</b> <span>Simulated walking and running. Connect your insole to see your own steps.</span></div></div>
+
+<main>
+<div class="wrap gutter">
+
+<!-- ============================ LIVE ============================ -->
+<section class="tab" id="tab-live" role="tabpanel" aria-labelledby="t-live">
+  <div class="card connect" id="connectCard">
+    <div>
+      <p class="eyebrow" id="connEyebrow">Insole</p>
+      <h2 id="connTitle">Connect your insole</h2>
+    </div>
+    <p class="note" id="connNote">Switch the insole on (the blue light means a phone is connected), tap <b>Connect insole</b> and pick <b>SmartInsole</b> from the list.</p>
+    <div class="row">
+      <button class="btn primary" id="btnConnect" type="button">Connect insole</button>
+      <button class="btn" id="btnDemo" type="button">Run demo</button>
+      <div class="seg" id="demoSpeed" hidden aria-label="Demo speed">
+        <button type="button" data-v="1" aria-pressed="true">1×</button><button type="button" data-v="5" aria-pressed="false">5×</button><button type="button" data-v="20" aria-pressed="false">20×</button>
+      </div>
+    </div>
+    <div class="strip" id="strip" hidden></div>
+    <p class="msg" id="connMsg" hidden></p>
+  </div>
+
+  <div class="card now">
+    <div class="now-label"><i class="now-swatch" id="nowSwatch"></i><div><p class="eyebrow">Right now</p><strong id="nowAct">Unloaded</strong><span id="nowFor">Waiting for data</span></div></div>
+    <div class="note num" id="nowSession">Session 0:00</div>
+  </div>
+
+  <div class="metrics">
+    <div class="metric"><span class="eyebrow">Steps</span><div class="v" id="mSteps">0</div><span class="s" id="mStepsSub">both feet, estimated</span></div>
+    <div class="metric"><span class="eyebrow">Cadence</span><div class="v"><span id="mCad">–</span><small>spm</small></div><span class="s" id="mCadSub">steps per minute</span></div>
+    <div class="metric"><span class="eyebrow">Contact time</span><div class="v"><span id="mGct">–</span><small>ms</small></div><span class="s" id="mGctSub">±10 ms at 100 Hz</span></div>
+    <div class="metric"><span class="eyebrow">Strike</span><div class="v" id="mStrike" style="font-size:30px;line-height:1.1">–</div><span class="s" id="mStrikeSub">first zone to load</span>
+      <div class="minibar" id="mStrikeBar" aria-hidden="true"><i style="background:var(--z-heel)"></i><i style="background:var(--z-arch)"></i><i style="background:var(--z-ball)"></i></div></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="card-h"><h2>Pressure now</h2><span class="eyebrow">right insole · top view</span></div>
+      <div class="footwrap">
+        <svg viewBox="0 0 250 440" role="img" aria-label="Insole pressure map">
+          <path class="foot-outline" d="M100 425C60 425 45 395 47 355C49 320 58 290 62 255C66 220 50 190 42 160C34 130 30 95 36 65C44 25 80 12 110 14C140 16 165 35 170 70C176 110 168 150 160 190C152 230 150 270 150 310C150 360 150 395 130 415C120 423 110 425 100 425Z"/>
+          <g id="footZones"></g>
+        </svg>
+        <div class="shares">
+          <p class="eyebrow">Load share · last 20 steps</p>
+          <div id="shareRows"></div>
+          <p class="note" id="shareNote">Share of the pressure-time integral each zone carries during ground contact.</p>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>Live signal</h2><div class="legend" id="traceLegend"></div></div>
+      <canvas class="trace" id="trace" aria-label="Live zone load over the last 6 seconds" role="img"></canvas>
+      <p class="note" style="margin-top:8px">Shaded bands are ground contacts. Load is a linearised FSR reading (conductance), not newtons.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-h"><h2>Time on your feet</h2><span class="eyebrow" id="actTotal">this session</span></div>
+    <div class="stack" id="actStack" aria-hidden="true"></div>
+    <div class="acts" id="actList"></div>
+  </div>
+</section>
+
+<!-- ============================ SESSION ============================ -->
+<section class="tab" id="tab-session" role="tabpanel" aria-labelledby="t-session" hidden>
+  <div class="card">
+    <div class="card-h"><h2 id="sessTitle">Current session</h2><span class="eyebrow num" id="sessMeta"></span></div>
+    <div class="grid2" style="gap:12px">
+      <div class="field"><label for="layer">Insole layer / setup</label><input class="input" id="layer" list="layerList" placeholder="e.g. Foam 3 mm" autocomplete="off"><datalist id="layerList"></datalist></div>
+      <div class="field"><label for="notes">Notes</label><input class="input" id="notes" placeholder="e.g. treadmill 10 km/h, after work" autocomplete="off"></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn primary" id="btnSave" type="button">Save session</button>
+      <button class="btn" id="btnRestart" type="button">Start over</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-h"><h2>Summary</h2><span class="eyebrow">gait contacts only</span></div>
+    <div class="stats" id="sessStats"></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card"><div class="card-h"><h2>Contact time by minute</h2><div class="legend"><span><i class="sw" style="background:var(--a-walk)"></i>Walking</span><span><i class="sw" style="background:var(--a-run)"></i>Running</span></div></div><svg class="chart" id="chGct"></svg></div>
+    <div class="card"><div class="card-h"><h2>Cadence by minute</h2><span class="eyebrow">spm</span></div><svg class="chart" id="chCad"></svg></div>
+    <div class="card span2"><div class="card-h"><h2>Load share by minute</h2><div class="legend" id="shareLegend"></div></div><svg class="chart" id="chShare"></svg></div>
+  </div>
+
+  <div class="card">
+    <div class="card-h"><h2>Fatigue and load shift</h2><span class="eyebrow" id="fatMeta"></span></div>
+    <div id="fatBody"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-h"><h2>Minute table</h2><button class="btn small" id="btnTable" type="button" aria-expanded="false">Show table</button></div>
+    <div class="scroll-x" id="minTableWrap" hidden><table class="tbl" id="minTable"></table></div>
+  </div>
+
+  <div class="card">
+    <div class="card-h"><h2>Export for your report</h2><span class="eyebrow">CSV</span></div>
+    <div class="exports">
+      <div class="export"><div><b>Steps</b><span class="note">One row per ground contact: contact time, stride, duty factor, strike, zone shares</span></div><div class="row"><button class="btn small" data-exp="steps" data-act="dl" type="button">Download</button><button class="btn small" data-exp="steps" data-act="copy" type="button">Copy</button></div></div>
+      <div class="export"><div><b>Minutes</b><span class="note">Per-minute cadence, contact time, load share and activity time</span></div><div class="row"><button class="btn small" data-exp="minutes" data-act="dl" type="button">Download</button><button class="btn small" data-exp="minutes" data-act="copy" type="button">Copy</button></div></div>
+      <div class="export"><div><b>Raw samples</b><span class="note" id="rawNote">Every sample: four 10-bit zone readings and acceleration</span></div><div class="row"><button class="btn small" data-exp="raw" data-act="dl" type="button">Download</button><button class="btn small" data-exp="raw" data-act="copy" type="button">Copy</button></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ TRENDS ============================ -->
+<section class="tab" id="tab-trends" role="tabpanel" aria-labelledby="t-trends" hidden>
+  <div class="card">
+    <div class="card-h"><h2>Load share by insole layer</h2><div class="legend" id="layerLegend"></div></div>
+    <svg class="chart" id="chLayer"></svg>
+    <div class="scroll-x" style="margin-top:10px"><table class="tbl" id="layerTable"></table></div>
+  </div>
+  <div class="card">
+    <div class="card-h"><h2>Forefoot loading by time of day</h2><span class="eyebrow">ball + toe share, each dot a session</span></div>
+    <svg class="chart" id="chTod"></svg>
+  </div>
+  <div class="card">
+    <div class="card-h"><h2>Saved sessions</h2><span class="eyebrow" id="sessCount"></span></div>
+    <div class="sess" id="sessList"></div>
+  </div>
+</section>
+
+<!-- ============================ SETUP ============================ -->
+<section class="tab" id="tab-setup" role="tabpanel" aria-labelledby="t-setup" hidden>
+  <div class="card">
+    <div class="card-h"><h2>Sensor map</h2><span class="eyebrow">XIAO nRF52840</span></div>
+    <div class="scroll-x"><table class="map" id="mapTable"></table></div>
+    <p class="note" style="margin-top:10px">Each zone is an FSR from 3V3 to its pin with the pull-down resistor from the pin to GND. Enter the resistor you fitted so the zones are compared fairly. A reading stuck near 1023 under body weight means the resistor is too large for that zone.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-h"><h2>Calibrate</h2><span class="eyebrow">once per fitting</span></div>
+    <div class="cal">
+      <div class="cal-item"><div><b>Zero the sensors</b><span class="note">Lift the foot or take the shoe off, then tap Zero. Holds 2 seconds.</span><span class="note mono" id="zeroVals"></span></div><button class="btn" id="btnZero" type="button">Zero</button></div>
+      <div class="cal-item"><div><b>Standing reference</b><span class="note">Stand still on both feet, then tap Measure. Holds 5 seconds. Used to tell standing from sitting.</span><span class="note mono" id="standVal"></span></div><button class="btn" id="btnStand" type="button">Measure</button></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-h"><h2>Sampling and counting</h2></div>
+    <div class="cal">
+      <div class="cal-item"><div><b>Sample rate</b><span class="note" id="rateNote">100 Hz gives 10 ms contact-time resolution.</span></div>
+        <div class="seg" id="rateSeg"><button type="button" data-v="100" aria-pressed="true">100 Hz</button><button type="button" data-v="200" aria-pressed="false">200 Hz</button></div></div>
+      <label class="switch cal-item" for="bothFeet"><span><b>Count both feet</b><span class="note">With one insole, steps = 2 × foot strikes and cadence = 2 × stride rate.</span></span><input type="checkbox" id="bothFeet"></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-h"><h2>Detection</h2><button class="btn small" id="btnDefaults" type="button">Reset to defaults</button></div>
+    <div class="adv">
+      <div class="field"><label for="onFrac">Contact starts at (fraction of recent peak)</label><input class="input num" id="onFrac" type="number" step="0.01" min="0.05" max="0.6"></div>
+      <div class="field"><label for="offFrac">Contact ends below</label><input class="input num" id="offFrac" type="number" step="0.01" min="0.01" max="0.4"></div>
+      <div class="field"><label for="runDF">Running if contact ÷ stride below</label><input class="input num" id="runDF" type="number" step="0.01" min="0.2" max="0.7"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-h"><h2>Using this on your phone</h2></div>
+    <ol class="steps">
+      <li>Host this page over https (GitHub Pages works) or open it from localhost on a laptop.</li>
+      <li>Android, Mac, Windows: open it in Chrome or Edge. iPhone: Safari has no Web Bluetooth, so use the free Bluefy browser.</li>
+      <li>Add it to your home screen. Saved sessions stay in that browser on that device.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <div class="card-h"><h2>Saved data</h2></div>
+    <div class="row"><button class="btn danger" id="btnClear" type="button">Delete all saved sessions</button><span class="note" id="clearNote"></span></div>
+  </div>
+</section>
+
+</div>
+</main>
+
+<nav class="tabbar" role="tablist" aria-label="Sections">
+  <div class="in">
+    <button id="t-live" role="tab" aria-selected="true" aria-controls="tab-live" data-tab="live" type="button"><svg viewBox="0 0 24 24"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg>Live</button>
+    <button id="t-session" role="tab" aria-selected="false" aria-controls="tab-session" data-tab="session" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M10 2h4"/></svg>Session</button>
+    <button id="t-trends" role="tab" aria-selected="false" aria-controls="tab-trends" data-tab="trends" type="button"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Trends</button>
+    <button id="t-setup" role="tab" aria-selected="false" aria-controls="tab-setup" data-tab="setup" type="button"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Setup</button>
+  </div>
+</nav>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>/* ===================================================================
+   Smart Insole gait engine
+   Turns 4-zone FSR samples (+ optional accelerometer) into:
+   foot strikes / steps, cadence, ground contact time, strike pattern,
+   standing / walking / running time, zone load share, per-minute trends.
+   =================================================================== */
+(function (root) {
+  'use strict';
+
+  const ZONES = ['Heel', 'Arch', 'Ball', 'Toe'];
+  const ACTIVITIES = ['Standing', 'Walking', 'Running', 'Unloaded'];
+
+  /* ---------- packet decoder (must match firmware v1) ---------- */
+  function decodePacket(dv) {
+    // dv: DataView of 19 bytes
+    const header = dv.getUint8(0);
+    const version = header & 0x0f;
+    const fs = (header & 0x10) ? 200 : 100;
+    const imu = !!(header & 0x20);
+    const seq = dv.getUint16(1, true);
+    const samples = [];
+    for (let s = 0; s < 2; s++) {
+      const o = 3 + s * 8;
+      let v = 0, mul = 1;
+      for (let b = 0; b < 5; b++) { v += dv.getUint8(o + b) * mul; mul *= 256; }
+      const f = [];
+      for (let z = 0; z < 4; z++) { f.push(v % 1024); v = Math.floor(v / 1024); }
+      const a = imu ? [dv.getInt8(o + 5) / 16, dv.getInt8(o + 6) / 16, dv.getInt8(o + 7) / 16] : null;
+      samples.push({ f, a });
+    }
+    return { version, fs, imu, seq, samples };
+  }
+
+  /* ---------- small stats helpers ---------- */
+  function median(arr) {
+    if (!arr.length) return null;
+    const s = arr.slice().sort((a, b) => a - b);
+    const m = s.length >> 1;
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  }
+  function mean(arr) { return arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null; }
+  function cv(arr) {
+    if (arr.length < 3) return null;
+    const m = mean(arr);
+    const sd = Math.sqrt(arr.reduce((a, b) => a + (b - m) * (b - m), 0) / (arr.length - 1));
+    return m ? sd / m : null;
+  }
+  function shares(v) {
+    const s = v.reduce((a, b) => a + b, 0);
+    return s > 0 ? v.map(x => x / s) : [0, 0, 0, 0];
+  }
+
+  /* ---------- engine ---------- */
+  class GaitEngine {
+    constructor(opts) {
+      this.opts = Object.assign({
+        resistorsK: [10, 10, 10, 10], // pull-down resistor per zone, kΩ
+        zeroRaw: [0, 0, 0, 0],         // unloaded reading per zone (10-bit)
+        bothFeet: true,                // one insole: steps = 2 x foot strikes
+        minContact: 0.06,              // s, shorter contacts are noise
+        maxGaitContact: 2.0,           // s, longer = standing, not a gait contact
+        minSwing: 0.08,                // s, debounce between contacts
+        onFrac: 0.20, offFrac: 0.04,   // contact thresholds as fraction of recent peak load
+        edgeFrac: 0.03,                // contact start is traced back to this fraction of peak
+        absMin: 0.01,                  // absolute floor for the contact threshold (1/kΩ)
+        peakTau: 5,                    // s, decay of the recent-peak tracker
+        strikeTieMs: 15,               // closer than this = midfoot strike
+        runDutyFactor: 0.45,           // contact/stride below this = running
+        runAccPeak: 2.8, runCadence: 140,
+        stillAccStd: 0.06,             // g, below this the foot isn't really moving
+      }, opts || {});
+      this.reset();
+    }
+
+    setOptions(o) { Object.assign(this.opts, o); }
+
+    // advance the clock over samples lost in transit (keeps timing honest)
+    skip(dt) { this.t += dt; }
+
+    reset() {
+      this.t = 0;
+      this.state = 'swing';
+      this.onsetT = null;
+      this.lastOffT = -1e9;
+      this.peak = 0;
+      this.contact = null;          // samples of the current contact
+      this.pre = [];                // last few samples before onset
+      this.footStrikes = 0;
+      this.steps = [];              // gait contacts
+      this.lastStrikeT = null;
+      this.activity = 'Unloaded';
+      this.candidate = 'Unloaded';
+      this.candidateSince = 0;
+      this.nextEval = 0;
+      this.activityTime = { Standing: 0, Walking: 0, Running: 0, Unloaded: 0 };
+      this.standImpulse = [0, 0, 0, 0];
+      this.gaitImpulse = [0, 0, 0, 0];
+      this.strikeCounts = { heel: 0, mid: 0, fore: 0 };
+      this.accWin = [];             // [t, |a|] last 2 s
+      this.hasImu = false;
+      this.minutes = [];
+      this.curMin = this._newMinute(0);
+      this.last = { g: [0, 0, 0, 0], P: 0, raw: [0, 0, 0, 0], amag: null };
+      this.lost = 0; this.received = 0;
+      this.gaitPeakRef = null;
+      this.boutStart = null;
+    }
+
+    _newMinute(index) {
+      return {
+        index, strikes: 0, gct: [], strides: [], impulse: [0, 0, 0, 0], stepLoad: [],
+        strike: { heel: 0, mid: 0, fore: 0 }, act: { Standing: 0, Walking: 0, Running: 0, Unloaded: 0 },
+        gctRun: [], gctWalk: [],
+      };
+    }
+
+    // raw 10-bit reading -> conductance-like load proxy (1/kΩ), roughly linear in force
+    toLoad(raw, i) {
+      const R = this.opts.resistorsK[i] || 10;
+      const x = Math.min(raw, 1002) / 1023;
+      const x0 = Math.min(this.opts.zeroRaw[i] || 0, 1002) / 1023;
+      const g = x / ((1 - x) * R) - x0 / ((1 - x0) * R);
+      return g > 0 ? g : 0;
+    }
+
+    /* push one sample: raw = [heel, arch, ball, toe] (0-1023), acc = [x,y,z] g or null */
+    push(raw, acc, dt) {
+      this.t += dt;
+      const t = this.t;
+      this.received++;
+
+      // minute rollover
+      const mi = Math.floor(t / 60);
+      if (mi !== this.curMin.index) { this.minutes.push(this.curMin); this.curMin = this._newMinute(mi); }
+
+      const g = [this.toLoad(raw[0], 0), this.toLoad(raw[1], 1), this.toLoad(raw[2], 2), this.toLoad(raw[3], 3)];
+      const P = g[0] + g[1] + g[2] + g[3];
+      let amag = null;
+      if (acc) {
+        this.hasImu = true;
+        amag = Math.sqrt(acc[0] * acc[0] + acc[1] * acc[1] + acc[2] * acc[2]);
+        this.accWin.push([t, amag]);
+        while (this.accWin.length && this.accWin[0][0] < t - 2) this.accWin.shift();
+      }
+      this.last = { g, P, raw, amag };
+      const sample = { t, g, P, amag };
+
+      // adaptive thresholds
+      const decay = Math.exp(-dt / this.opts.peakTau);
+      this.peak = Math.max(P, this.peak * decay);
+      const on = Math.max(this.opts.absMin, this.opts.onFrac * this.peak);
+      const off = Math.max(this.opts.absMin * 0.6, this.opts.offFrac * this.peak);
+
+      // contact state machine
+      if (this.state === 'swing') {
+        if (P > on && t - this.lastOffT >= this.opts.minSwing) {
+          this.state = 'contact';
+          // trace the true start back to where load first rose above the edge level
+          const edge = Math.max(this.opts.absMin * 0.5, this.opts.edgeFrac * this.peak);
+          let onset = t;
+          for (let k = this.pre.length - 1; k >= 0 && this.pre[k].P > edge && this.pre[k].t > this.lastOffT; k--) onset = this.pre[k].t;
+          this.onsetT = onset;
+          this.contact = this.pre.slice();
+          this.contact.push(sample);
+          this.contactLong = false;
+        } else {
+          this.pre.push(sample);
+          while (this.pre.length && this.pre[0].t < t - 0.2) this.pre.shift();
+        }
+      } else {
+        if (!this.contactLong) {
+          this.contact.push(sample);
+          if (t - this.onsetT > this.opts.maxGaitContact) this.contactLong = true;
+        }
+        if (P < off) {
+          this.state = 'swing';
+          this.lastOffT = t;
+          this._finishContact(t);
+          this.pre = [sample];
+        }
+      }
+
+      // activity classification every 0.25 s, time accumulation every sample
+      if (t >= this.nextEval) { this._evalActivity(t); this.nextEval = t + 0.25; }
+      this.activityTime[this.activity] += dt;
+      this.curMin.act[this.activity] += dt;
+      if (this.activity === 'Standing') for (let i = 0; i < 4; i++) this.standImpulse[i] += g[i] * dt;
+    }
+
+    _finishContact(tOff) {
+      const gct = tOff - this.onsetT;
+      if (gct < this.opts.minContact) return;
+      const tOn = this.onsetT;
+      const prevStrike = this.lastStrikeT;
+
+      if (gct > this.opts.maxGaitContact) {
+        // standing contact: only counts as a step if it ends a walking bout
+        if (prevStrike !== null && tOn - prevStrike < 3) this._countStrike(tOn);
+        this.lastStrikeT = tOn;
+        return;
+      }
+      this._countStrike(tOn);
+
+      const samples = this.contact.filter(s => s.t >= tOn - 1e-9);
+      const impulse = [0, 0, 0, 0], peakZ = [0, 0, 0, 0];
+      let accPeak = null;
+      const dt = samples.length > 1 ? (samples[samples.length - 1].t - samples[0].t) / (samples.length - 1) : 0.01;
+      for (const s of samples) {
+        for (let i = 0; i < 4; i++) { impulse[i] += s.g[i] * dt; if (s.g[i] > peakZ[i]) peakZ[i] = s.g[i]; }
+        if (s.amag !== null && (accPeak === null || s.amag > accPeak)) accPeak = s.amag;
+      }
+      // body-load reference: typical peak total load during a gait contact
+      let peakTotal = 0;
+      for (const s of samples) if (s.P > peakTotal) peakTotal = s.P;
+      this.gaitPeakRef = this.gaitPeakRef ? 0.9 * this.gaitPeakRef + 0.1 * peakTotal : peakTotal;
+      const strike = this._classifyStrike(this.contact, peakZ);
+      const step = { tOn, gct, stride: null, df: null, strike, impulse, peakZ, accPeak, activity: this.activity,
+                     type: this.activity === 'Running' ? 'Running' : 'Walking' };
+
+      // close the previous step's stride
+      const prev = this.steps[this.steps.length - 1];
+      if (prev && prev.stride === null && prevStrike === prev.tOn) {
+        const stride = tOn - prev.tOn;
+        if (stride >= 0.4 && stride <= 3) {
+          prev.stride = stride; prev.df = prev.gct / stride;
+          prev.type = prev.df < this.opts.runDutyFactor ? 'Running' : 'Walking';
+          this.curMin.strides.push(stride);
+        }
+      }
+      this.lastStrikeT = tOn;
+      this.steps.push(step);
+      if (this.steps.length > 5000) this.steps.splice(0, 1000);
+
+      this.strikeCounts[strike]++;
+      for (let i = 0; i < 4; i++) { this.gaitImpulse[i] += impulse[i]; this.curMin.impulse[i] += impulse[i]; }
+      const m = this.curMin;
+      m.gct.push(gct); m.strike[strike]++;
+      m.stepLoad.push(impulse.reduce((a, b) => a + b, 0));
+      if (this.activity === 'Running') m.gctRun.push(gct); else m.gctWalk.push(gct);
+    }
+
+    _countStrike(tOn) {
+      if (this.lastStrikeT === null || tOn - this.lastStrikeT > 3) this.boutStart = tOn;
+      this.footStrikes++;
+      this.curMin.strikes++;
+    }
+
+    // which zone loads first: heel -> 'heel', ball/toe -> 'fore', together or arch -> 'mid'
+    _classifyStrike(samples, peakZ) {
+      const first = [Infinity, Infinity, Infinity, Infinity];
+      for (let i = 0; i < 4; i++) {
+        const thr = Math.max(this.opts.absMin * 0.5, 0.25 * peakZ[i]);
+        if (peakZ[i] < this.opts.absMin) continue;
+        for (const s of samples) { if (s.g[i] >= thr) { first[i] = s.t; break; } }
+      }
+      const tie = this.opts.strikeTieMs / 1000;
+      const tH = first[0], tF = Math.min(first[2], first[3]), tA = first[1];
+      if (tH === Infinity && tF === Infinity) return 'mid';
+      if (tA + tie < Math.min(tH, tF)) return 'mid';
+      if (tH + tie < tF) return 'heel';
+      if (tF + tie < tH) return 'fore';
+      return 'mid';
+    }
+
+    _accStats() {
+      if (!this.accWin.length) return null;
+      let s = 0, s2 = 0, mx = 0;
+      for (const [, a] of this.accWin) { s += a; s2 += a * a; if (a > mx) mx = a; }
+      const n = this.accWin.length, m = s / n;
+      return { std: Math.sqrt(Math.max(0, s2 / n - m * m)), max: mx };
+    }
+
+    recentStrides(n = 6, window = 10) {
+      const out = [];
+      for (let i = this.steps.length - 1; i >= 0 && out.length < n; i--) {
+        const st = this.steps[i];
+        if (this.t - st.tOn > window) break;
+        if (st.stride !== null) out.push(st);
+      }
+      return out;
+    }
+
+    cadence() {
+      const rs = this.recentStrides(4);
+      if (!rs.length || !this.gaitActive()) return null;
+      return (this.opts.bothFeet ? 2 : 1) * 60 / median(rs.map(s => s.stride));
+    }
+
+    gaitActive() {
+      if (this.lastStrikeT === null) return false;
+      const rs = this.recentStrides();
+      const sm = rs.length ? median(rs.map(s => s.stride)) : 1.5;
+      const recent = this.steps.filter(s => this.t - s.tOn < 4).length;
+      return this.t - this.lastStrikeT < Math.max(2.5, 1.6 * sm) && recent >= 2;
+    }
+
+    _evalActivity(t) {
+      let label;
+      const acc = this._accStats();
+      if (this.gaitActive()) {
+        if (acc && acc.std < this.opts.stillAccStd) label = 'Standing';  // weight shifting, not walking
+        else {
+          const rs = this.recentStrides(3);
+          const df = median(rs.map(s => s.df).filter(v => v !== null));
+          const cad = rs.length ? (this.opts.bothFeet ? 2 : 1) * 60 / median(rs.map(s => s.stride)) : null;
+          const run = (df !== null && df < this.opts.runDutyFactor) ||
+                      (acc && acc.max > this.opts.runAccPeak && cad !== null && cad >= this.opts.runCadence);
+          label = run ? 'Running' : 'Walking';
+        }
+      } else {
+        // standing needs a real share of body load, not just a foot resting while seated
+        const ref = this.loadRef();
+        const thr = ref ? 0.25 * ref : Math.max(this.opts.absMin, this.opts.onFrac * this.peak);
+        label = this.last.P > thr ? 'Standing' : 'Unloaded';
+      }
+      // hysteresis: a new label must hold for 0.75 s
+      if (label !== this.candidate) { this.candidate = label; this.candidateSince = t; }
+      if (label !== this.activity && t - this.candidateSince >= 0.75) {
+        // detection needs a couple of strides; hand that lag time back to the right activity
+        const gait = a => a === 'Walking' || a === 'Running';
+        let shift = 0;
+        if (gait(label) && !gait(this.activity) && this.boutStart !== null) shift = t - this.boutStart;
+        if (!gait(label) && gait(this.activity) && this.lastStrikeT !== null) shift = t - (this.lastStrikeT + 0.5);
+        shift = Math.max(0, Math.min(shift, this.activityTime[this.activity], this.curMin.act[this.activity]));
+        this.activityTime[this.activity] -= shift; this.activityTime[label] += shift;
+        this.curMin.act[this.activity] -= shift; this.curMin.act[label] += shift;
+        this.activity = label;
+      }
+    }
+
+    // single-foot body-load reference: calibrated (two-foot stand x2) or learned from walking
+    loadRef() {
+      if (this.opts.standRef) return 2 * this.opts.standRef;
+      return this.gaitPeakRef || null;
+    }
+
+    /* ---------- read-outs ---------- */
+    stepCount() { return this.opts.bothFeet ? this.footStrikes * 2 : this.footStrikes; }
+
+    lastGct() {
+      const s = this.steps[this.steps.length - 1];
+      return s && this.gaitActive() ? s.gct : null;
+    }
+
+    gctMean(n = 10) {
+      const g = this.steps.slice(-n).filter(s => this.t - s.tOn < 15).map(s => s.gct);
+      return g.length ? mean(g) : null;
+    }
+
+    strikeSummary() {
+      const c = this.strikeCounts, n = c.heel + c.mid + c.fore;
+      const recent = this.steps.slice(-20).map(s => s.strike);
+      const rc = { heel: 0, mid: 0, fore: 0 }; recent.forEach(k => rc[k]++);
+      let dominant = null;
+      if (recent.length >= 3) dominant = Object.keys(rc).sort((a, b) => rc[b] - rc[a])[0];
+      return { counts: c, total: n, recent: rc, dominant };
+    }
+
+    rollingShare(n = 20) {
+      const imp = [0, 0, 0, 0];
+      this.steps.slice(-n).forEach(s => { for (let i = 0; i < 4; i++) imp[i] += s.impulse[i]; });
+      return shares(imp);
+    }
+    sessionShare() { return shares(this.gaitImpulse); }
+    standingShare() { return shares(this.standImpulse); }
+
+    minuteRows() {
+      const all = this.minutes.concat([this.curMin]);
+      const f = this.opts.bothFeet ? 2 : 1;
+      return all.map(m => ({
+        minute: m.index,
+        steps: m.strikes * f,
+        cadence: m.strides.length >= 3 ? f * 60 / median(m.strides) : null,
+        gct: m.gct.length ? mean(m.gct) : null,
+        gctWalk: m.gctWalk.length ? mean(m.gctWalk) : null,
+        gctRun: m.gctRun.length ? mean(m.gctRun) : null,
+        strideCV: cv(m.strides),
+        share: shares(m.impulse),
+        stepLoad: m.stepLoad.length ? mean(m.stepLoad) : null,
+        strike: Object.assign({}, m.strike),
+        act: Object.assign({}, m.act),
+        gaitContacts: m.gct.length,
+      }));
+    }
+
+    /* compare first vs last active minutes */
+    fatigue() {
+      // compare like with like: only minutes dominated by the session's main gait type
+      const active = this.minuteRows().filter(r => r.gaitContacts >= 10);
+      const runMin = active.filter(r => r.act.Running > r.act.Walking).length;
+      const type = runMin > active.length - runMin ? 'Running' : 'Walking';
+      const rows = active.filter(r => (r.act.Running > r.act.Walking) === (type === 'Running'));
+      if (rows.length < 4) return { ready: false, activeMinutes: rows.length, type };
+      const k = Math.min(3, Math.floor(rows.length / 2));
+      const a = rows.slice(0, k), b = rows.slice(-k);
+      const avg = (rs, fn) => { const v = rs.map(fn).filter(x => x !== null && !isNaN(x)); return v.length ? mean(v) : null; };
+      const metric = (fn) => { const x = avg(a, fn), y = avg(b, fn); return { early: x, late: y, delta: (x !== null && y !== null) ? y - x : null }; };
+      return {
+        ready: true, activeMinutes: rows.length, window: k, type,
+        gct: metric(r => type === 'Running' ? r.gctRun : r.gctWalk),
+        cadence: metric(r => r.cadence),
+        forefoot: metric(r => r.share[2] + r.share[3]),
+        heel: metric(r => r.share[0]),
+        strideCV: metric(r => r.strideCV),
+        stepLoad: metric(r => r.stepLoad),
+      };
+    }
+
+    summary() {
+      const ss = this.strikeSummary();
+      const walk = this.steps.filter(s => s.type === 'Walking').map(s => s.gct);
+      const run = this.steps.filter(s => s.type === 'Running').map(s => s.gct);
+      const strides = this.steps.filter(s => s.stride !== null && s.activity !== 'Standing').map(s => s.stride);
+      return {
+        duration: this.t,
+        steps: this.stepCount(),
+        footStrikes: this.footStrikes,
+        cadence: strides.length ? (this.opts.bothFeet ? 2 : 1) * 60 / median(strides) : null,
+        gctWalk: walk.length ? mean(walk) : null,
+        gctRun: run.length ? mean(run) : null,
+        strike: ss.counts,
+        activityTime: Object.assign({}, this.activityTime),
+        gaitShare: this.sessionShare(),
+        standShare: this.standingShare(),
+        fatigue: this.fatigue(),
+        minutes: this.minuteRows(),
+      };
+    }
+  }
+
+  const api = { GaitEngine, decodePacket, ZONES, ACTIVITIES, median, mean, cv, shares };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.InsoleEngine = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>/* ===================================================================
+   Insole simulator: synthetic 4-zone FSR + accelerometer data so the
+   app can be demoed and tested without hardware.
+   =================================================================== */
+(function (root) {
+  'use strict';
+
+  function rng(seed) {             // small deterministic PRNG (mulberry32)
+    let a = seed >>> 0;
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  function bump(s, c, w) {
+    const d = s - c;
+    return Math.abs(d) <= w / 2 ? 0.5 * (1 + Math.cos(2 * Math.PI * d / w)) : 0;
+  }
+
+  // zone load profiles over stance (s = 0..1): [amplitude, centre, width]
+  const PROFILES = {
+    heel: [[0.70, 0.20, 0.40], [0.15, 0.50, 0.50], [0.60, 0.70, 0.45], [0.30, 0.86, 0.28]],
+    mid:  [[0.50, 0.30, 0.60], [0.20, 0.45, 0.60], [0.70, 0.35, 0.70], [0.30, 0.75, 0.40]],
+    fore: [[0.25, 0.50, 0.40], [0.15, 0.45, 0.50], [0.90, 0.35, 0.70], [0.40, 0.70, 0.50]],
+  };
+  const MODES = {
+    walk: { stride: 1.10, contact: 0.64, amp: 1.0, accSwing: 0.35, accImpact: 1.2 },
+    run:  { stride: 0.72, contact: 0.24, amp: 1.6, accSwing: 0.90, accImpact: 3.2 },
+  };
+
+  class InsoleSim {
+    constructor(opts) {
+      opts = opts || {};
+      this.fs = opts.fs || 100;
+      this.R = opts.resistorsK || [10, 10, 10, 10];
+      this.rand = rng(opts.seed || 7);
+      this.scenario = opts.scenario || InsoleSim.demoScenario();
+      this.loop = opts.loop !== false;
+      this.zoneScale = opts.zoneScale || [1, 1, 1, 1];
+      this.t = 0; this.segIndex = 0; this.segStart = 0; this.loopCount = 0;
+      this.truth = [];            // ground-truth contacts
+      this._newStride();
+    }
+
+    static demoScenario() {
+      return [
+        { mode: 'stand', dur: 12 },
+        { mode: 'walk', dur: 50, strike: 'heel', fatigue: 0 },
+        { mode: 'run', dur: 45, strike: 'mid', fatigue: 0.2 },
+        { mode: 'run', dur: 45, strike: 'fore', fatigue: 0.8 },
+        { mode: 'walk', dur: 30, strike: 'heel', fatigue: 1 },
+        { mode: 'stand', dur: 12 },
+        { mode: 'sit', dur: 10 },
+      ];
+    }
+
+    get seg() { return this.scenario[this.segIndex]; }
+
+    _gauss() { const u = 1 - this.rand(), v = this.rand(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+
+    _newStride() {
+      const seg = this.seg, m = MODES[seg.mode];
+      this.strideStart = this.t;
+      if (!m) { this.strideT = 1; this.contactT = 0; return; }
+      const f = seg.fatigue || 0;
+      const j = 1 + 0.03 * this._gauss();
+      this.strideT = m.stride * (1 + 0.04 * f) * j;
+      this.contactT = m.contact * (1 + 0.08 * f) * (1 + 0.02 * this._gauss());
+      this.truth.push({ mode: seg.mode, tOn: this.t, gct: this.contactT, strike: seg.strike });
+    }
+
+    next() {
+      const dt = 1 / this.fs;
+      // segment change
+      if (this.t - this.segStart >= this.seg.dur) {
+        this.segIndex++;
+        if (this.segIndex >= this.scenario.length) {
+          if (!this.loop) return null;
+          this.segIndex = 0; this.loopCount++;
+        }
+        this.segStart = this.t;
+        this._newStride();
+      }
+      const seg = this.seg, m = MODES[seg.mode];
+      if (m && this.t - this.strideStart >= this.strideT) this._newStride();
+
+      let G = [0, 0, 0, 0];
+      let acc = [0.02 * this._gauss(), 0.02 * this._gauss(), 1 + 0.01 * this._gauss()];
+      if (seg.mode === 'stand') {
+        const sway = 1 + 0.08 * Math.sin(2 * Math.PI * this.t / 4);
+        G = [0.35 * sway, 0.05, 0.25 / sway, 0.06];
+      } else if (seg.mode === 'sit') {
+        G = [0.03, 0.005, 0.02, 0.005];
+        acc = [0.005 * this._gauss(), 0.005 * this._gauss(), 1 + 0.005 * this._gauss()];
+      } else if (m) {
+        const f = seg.fatigue || 0;
+        const ph = this.t - this.strideStart;
+        if (ph < this.contactT) {
+          const s = ph / this.contactT;
+          const prof = PROFILES[seg.strike || 'heel'];
+          const z = this.zoneScale;
+          const scale = [z[0] * (1 - 0.2 * f), z[1], z[2] * (1 + 0.25 * f), z[3] * (1 + 0.1 * f)];
+          G = prof.map(([A, c, w], i) => m.amp * A * scale[i] * bump(s, c, w));
+          // ground truth: span where the foot actually carries load (> 0.02 units ~ 2-3% of peak)
+          const tr = this.truth[this.truth.length - 1], tot = G[0] + G[1] + G[2] + G[3];
+          if (tot > 0.02) { if (tr.loadOn === undefined) tr.loadOn = this.t; tr.loadOff = this.t + dt; }
+        }
+        const w = 2 * Math.PI * ph / this.strideT;
+        const impact = m.accImpact * Math.exp(-ph / 0.03);
+        acc = [0.3 * m.accSwing * Math.sin(w + 1) + 0.03 * this._gauss(),
+               0.2 * m.accSwing * Math.cos(w) + 0.03 * this._gauss(),
+               1 + m.accSwing * Math.sin(w) + impact + 0.03 * this._gauss()];
+      }
+      const raw = G.map((g, i) => {
+        const x = g * this.R[i] / (1 + g * this.R[i]);
+        return Math.max(0, Math.min(1023, Math.round(1023 * x + 2 * this._gauss())));
+      });
+      acc = acc.map(a => Math.max(-7.9, Math.min(7.9, Math.round(a * 16) / 16)));
+      this.t += dt;
+      return { f: raw, a: acc, mode: seg.mode };
+    }
+  }
+
+  const api = { InsoleSim };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.InsoleSimApi = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>(function () {
+  'use strict';
+  const { GaitEngine, decodePacket, median, mean } = window.InsoleEngine;
+  const { InsoleSim } = window.InsoleSimApi;
+
+  /* ================= constants ================= */
+  const BLE = {
+    SVC: '6e1f0001-5a4d-4c3b-9b2a-1f2e3d4c5b6a',
+    DATA: '6e1f0002-5a4d-4c3b-9b2a-1f2e3d4c5b6a',
+    CMD: '6e1f0003-5a4d-4c3b-9b2a-1f2e3d4c5b6a',
+  };
+  const ZONES = [
+    { key: 'heel', name: 'Heel', pin: 'A0', color: '--z-heel', x: 100, y: 368, r: 30 },
+    { key: 'arch', name: 'Arch', pin: 'A1', color: '--z-arch', x: 124, y: 268, r: 20 },
+    { key: 'ball', name: 'Ball', pin: 'A2', color: '--z-ball', x: 84, y: 152, r: 26 },
+    { key: 'toe', name: 'Toe', pin: 'A3', color: '--z-toe', x: 70, y: 62, r: 18 },
+  ];
+  const ACTS = [
+    { key: 'Running', color: '--a-run' }, { key: 'Walking', color: '--a-walk' },
+    { key: 'Standing', color: '--a-stand' }, { key: 'Unloaded', color: '--a-off', label: 'Off foot' },
+  ];
+  const STRIKE_NAME = { heel: 'Heel', mid: 'Midfoot', fore: 'Forefoot' };
+  const SKEY = 'smartInsole.settings.v1', HKEY = 'smartInsole.sessions.v1';
+  const DEFAULTS = { resistorsK: [10, 10, 10, 10], zeroRaw: [0, 0, 0, 0], standRef: null, bothFeet: true, rate: 100,
+    onFrac: 0.20, offFrac: 0.04, runDutyFactor: 0.45, everConnected: false };
+
+  /* ================= helpers ================= */
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => Array.from(document.querySelectorAll(s));
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } },
+  };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function fmtDur(sec) {
+    sec = Math.max(0, Math.round(sec));
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
+  }
+  const pct = (x, d = 0) => (x === null || x === undefined || isNaN(x)) ? '–' : (x * 100).toFixed(d) + '%';
+  const r0 = (x) => (x === null || x === undefined || isNaN(x)) ? '–' : Math.round(x).toLocaleString();
+  function toast(text) {
+    const t = $('#toast'); t.textContent = text; t.hidden = false;
+    clearTimeout(toast._t); toast._t = setTimeout(() => { t.hidden = true; }, 2600);
+  }
+
+  let settings = Object.assign({}, DEFAULTS, store.get(SKEY, {}));
+  let sessions = store.get(HKEY, []);
+  if (!Array.isArray(sessions)) sessions = [];
+  const saveSettings = () => store.set(SKEY, settings);
+  const saveSessions = () => store.set(HKEY, sessions);
+
+  function engineOpts(demo) {
+    return {
+      resistorsK: settings.resistorsK.slice(), zeroRaw: demo ? [0, 0, 0, 0] : settings.zeroRaw.slice(),
+      standRef: demo ? null : settings.standRef, bothFeet: settings.bothFeet,
+      onFrac: settings.onFrac, offFrac: settings.offFrac, runDutyFactor: settings.runDutyFactor,
+    };
+  }
+
+  /* ================= buffers ================= */
+  class RawStore {
+    constructor() { this.clear(); }
+    clear() { this.chunks = []; this.n = 0; this.hasA = false; }
+    push(t, f, a) {
+      if (this.n >= 2 * 3600 * 200) return;               // 2 h at 200 Hz
+      const C = 8192;
+      let c = this.chunks[this.chunks.length - 1];
+      if (!c || c.n === C) { c = { t: new Float64Array(C), f: new Uint16Array(C * 4), a: new Int8Array(C * 3), n: 0 }; this.chunks.push(c); }
+      const i = c.n;
+      c.t[i] = t;
+      for (let k = 0; k < 4; k++) c.f[i * 4 + k] = f[k];
+      if (a) { this.hasA = true; for (let k = 0; k < 3; k++) c.a[i * 3 + k] = Math.max(-127, Math.min(127, Math.round(a[k] * 16))); }
+      c.n++; this.n++;
+    }
+    toCSV() {
+      const out = [this.hasA ? 't_s,heel_raw,arch_raw,ball_raw,toe_raw,ax_g,ay_g,az_g' : 't_s,heel_raw,arch_raw,ball_raw,toe_raw'];
+      for (const c of this.chunks) for (let i = 0; i < c.n; i++) {
+        let line = c.t[i].toFixed(3) + ',' + c.f[i * 4] + ',' + c.f[i * 4 + 1] + ',' + c.f[i * 4 + 2] + ',' + c.f[i * 4 + 3];
+        if (this.hasA) line += ',' + (c.a[i * 3] / 16) + ',' + (c.a[i * 3 + 1] / 16) + ',' + (c.a[i * 3 + 2] / 16);
+        out.push(line);
+      }
+      return out.join('\n');
+    }
+  }
+
+  class Trace {
+    constructor(sec) { this.sec = sec; this.clear(); }
+    clear() { this.t = []; this.g = []; this.c = []; this.h = 0; }
+    push(t, g, contact) {
+      this.t.push(t); this.g.push(g.slice()); this.c.push(contact);
+      while (this.h < this.t.length && this.t[this.h] < t - this.sec) this.h++;
+      if (this.h > 3000) { this.t.splice(0, this.h); this.g.splice(0, this.h); this.c.splice(0, this.h); this.h = 0; }
+    }
+  }
+
+  /* ================= state ================= */
+  const S = {
+    mode: 'idle', fs: settings.rate, imu: false,
+    engine: new GaitEngine(engineOpts(false)),
+    sessionStart: new Date(), demoSession: false,
+    raw: new RawStore(), trace: new Trace(6.5),
+    device: null, chars: null, lastSeq: null, lost: 0, packets: 0, userDisconnect: false,
+    demo: null, demoTimer: null, demoSpeed: 1,
+    calib: null, actSince: 0, lastAct: 'Unloaded', tab: 'live',
+  };
+
+  function newSession(demo) {
+    S.engine = new GaitEngine(engineOpts(demo));
+    S.demoSession = !!demo;
+    S.sessionStart = new Date();
+    S.raw.clear(); S.trace.clear();
+    S.lost = 0; S.packets = 0; S.lastSeq = null; S.actSince = 0; S.lastAct = 'Unloaded';
+    renderSession(true);
+  }
+
+  function ingest(f, a, dt) {
+    const e = S.engine;
+    e.push(f, a, dt);
+    S.trace.push(e.t, e.last.g, e.state === 'contact');
+    S.raw.push(e.t, f, a);
+    if (e.activity !== S.lastAct) { S.lastAct = e.activity; S.actSince = e.t; }
+    if (S.calib) calibSample(f, e.last.P);
+  }
+
+  /* ================= Bluetooth ================= */
+  function setMode(m) {
+    S.mode = m;
+    const pill = $('#connPill'); pill.dataset.state = m;
+    const name = S.device && S.device.name ? S.device.name : 'insole';
+    $('#connText').textContent = { idle: 'Not connected', demo: 'Demo', connecting: 'Connecting…', reconnecting: 'Reconnecting…', ble: 'Connected · ' + name }[m];
+    $('#demoBanner').hidden = !(m === 'demo' || (S.demoSession && m === 'idle' && S.engine.t > 0));
+    const ble = m === 'ble' || m === 'reconnecting';
+    $('#btnConnect').textContent = ble ? 'Disconnect' : 'Connect insole';
+    $('#btnConnect').classList.toggle('primary', !ble);
+    $('#btnDemo').textContent = m === 'demo' ? 'Stop demo' : 'Run demo';
+    $('#btnDemo').disabled = ble || m === 'connecting';
+    $('#demoSpeed').hidden = m !== 'demo';
+    $('#strip').hidden = !(ble || m === 'demo');
+    $('#connEyebrow').textContent = ble ? 'Insole' : m === 'demo' ? 'Demo' : 'Insole';
+    $('#connTitle').textContent = m === 'ble' ? 'Insole connected' : m === 'reconnecting' ? 'Signal lost, reconnecting' :
+      m === 'demo' ? 'Demo running' : m === 'connecting' ? 'Connecting…' : 'Connect your insole';
+    $('#connNote').hidden = ble || m === 'demo';
+  }
+
+  function showMsg(kind, extra) {
+    const el = $('#connMsg');
+    const text = {
+      noapi: '<b>This browser can’t use Bluetooth.</b> Use Chrome or Edge on Android, Mac or Windows. On iPhone, open this page in the Bluefy browser.',
+      blocked: '<b>Bluetooth is blocked in this view.</b> Embedded previews can’t reach Bluetooth devices. Open your hosted copy of the app (see Setup) in Chrome or Bluefy.',
+      error: '<b>Couldn’t connect.</b> Check the insole is powered and within a few metres, then try again.' + (extra ? ' <span class="mono">(' + esc(extra) + ')</span>' : ''),
+      lost: '<b>Lost the insole.</b> It stopped answering after 4 tries. Check the battery, then tap Connect insole.',
+    }[kind];
+    if (!text) { el.hidden = true; return; }
+    el.innerHTML = text; el.dataset.kind = kind === 'noapi' || kind === 'blocked' ? 'info' : 'error'; el.hidden = false;
+  }
+
+  async function connectBle() {
+    showMsg(null);
+    if (!('bluetooth' in navigator)) { showMsg('noapi'); return; }
+    stopDemo();
+    setMode('connecting');
+    try {
+      const device = await navigator.bluetooth.requestDevice({
+        filters: [{ services: [BLE.SVC] }, { namePrefix: 'SmartInsole' }], optionalServices: [BLE.SVC],
+      });
+      S.device = device;
+      device.addEventListener('gattserverdisconnected', onBleDisconnected);
+      newSession(false);
+      await openGatt();
+      settings.everConnected = true; saveSettings();
+    } catch (err) {
+      setMode('idle');
+      const n = err && err.name;
+      if (n === 'NotFoundError' && /cancel/i.test(err.message || '')) return;   // chooser closed
+      if (n === 'SecurityError' || n === 'NotAllowedError') { showMsg('blocked'); return; }
+      showMsg('error', err && err.message);
+    }
+  }
+
+  async function openGatt() {
+    const server = await S.device.gatt.connect();
+    const svc = await server.getPrimaryService(BLE.SVC);
+    const data = await svc.getCharacteristic(BLE.DATA);
+    const cmd = await svc.getCharacteristic(BLE.CMD);
+    S.chars = { data, cmd };
+    data.addEventListener('characteristicvaluechanged', onPacket);   // same handler is never added twice
+    await data.startNotifications();
+    S.lastSeq = null;
+    await sendRate(settings.rate);
+    setMode('ble');
+  }
+
+  async function onBleDisconnected() {
+    S.chars = null;
+    if (S.userDisconnect) { S.userDisconnect = false; setMode('idle'); return; }
+    setMode('reconnecting');
+    for (let i = 1; i <= 4; i++) {
+      await sleep(700 * i);
+      if (S.mode !== 'reconnecting') return;
+      try { await openGatt(); toast('Reconnected'); return; } catch (e) { /* try again */ }
+    }
+    setMode('idle'); showMsg('lost');
+  }
+
+  function disconnectBle() {
+    if (S.device && S.device.gatt && S.device.gatt.connected) { S.userDisconnect = true; S.device.gatt.disconnect(); }
+    else setMode('idle');
+  }
+
+  async function sendRate(hz) {
+    if (!S.chars) return;
+    const v = new Uint8Array([hz === 200 ? 2 : 1]);
+    try {
+      if (S.chars.cmd.writeValueWithoutResponse) await S.chars.cmd.writeValueWithoutResponse(v);
+      else await S.chars.cmd.writeValue(v);
+    } catch (e) { try { await S.chars.cmd.writeValue(v); } catch (_) { toast('The insole didn’t accept the rate change'); } }
+  }
+
+  function onPacket(ev) {
+    const dv = ev.target.value;
+    if (!dv || dv.byteLength < 19) return;
+    const p = decodePacket(dv);
+    S.packets++;
+    if (p.fs !== S.fs) { S.fs = p.fs; S.lastSeq = null; }
+    S.imu = p.imu;
+    const dt = 1 / p.fs;
+    if (S.lastSeq !== null) {
+      const gap = (p.seq - ((S.lastSeq + 2) & 0xffff) + 65536) & 0xffff;
+      if (gap > 0 && gap < 2000) { S.lost += gap; S.engine.skip(gap * dt); }
+    }
+    S.lastSeq = p.seq;
+    for (const s of p.samples) ingest(s.f, p.imu ? s.a : null, dt);
+  }
+
+  /* ================= demo ================= */
+  function startDemo() {
+    if (S.mode === 'ble' || S.mode === 'connecting') return;
+    showMsg(null);
+    S.fs = settings.rate; S.imu = true;
+    S.demo = new InsoleSim({ fs: S.fs, resistorsK: settings.resistorsK, seed: (Date.now() & 0xffff) + 1 });
+    newSession(true);
+    setMode('demo');
+    let last = performance.now(), carry = 0;
+    S.demoTimer = setInterval(() => {
+      const now = performance.now();
+      const el = Math.min(0.5, (now - last) / 1000) * S.demoSpeed; last = now;
+      carry += el * S.fs;
+      let n = Math.floor(carry); carry -= n;
+      while (n-- > 0) { const s = S.demo.next(); ingest(s.f, s.a, 1 / S.fs); }
+    }, 40);
+  }
+  function stopDemo() {
+    if (S.demoTimer) clearInterval(S.demoTimer);
+    S.demoTimer = null; S.demo = null;
+    if (S.mode === 'demo') setMode('idle');
+  }
+
+  /* ================= calibration ================= */
+  function startCalib(kind) {
+    if (S.mode !== 'ble') { toast('Connect the insole first'); return; }
+    S.calib = { kind, until: S.engine.t + (kind === 'zero' ? 2 : 5), f: [0, 0, 0, 0], P: [], n: 0 };
+    const btn = kind === 'zero' ? $('#btnZero') : $('#btnStand');
+    btn.disabled = true; btn.textContent = 'Hold still…';
+  }
+  function calibSample(f, P) {
+    const c = S.calib;
+    for (let i = 0; i < 4; i++) c.f[i] += f[i];
+    c.P.push(P); c.n++;
+    if (S.engine.t < c.until) return;
+    S.calib = null;
+    if (c.kind === 'zero') {
+      settings.zeroRaw = c.f.map((v) => Math.round(v / c.n));
+      $('#btnZero').textContent = 'Zero'; $('#btnZero').disabled = false;
+      toast('Sensors zeroed');
+    } else {
+      settings.standRef = median(c.P);
+      $('#btnStand').textContent = 'Measure'; $('#btnStand').disabled = false;
+      toast('Standing reference saved');
+    }
+    saveSettings(); S.engine.setOptions(engineOpts(S.demoSession)); renderSetup();
+  }
+
+  /* ================= LIVE rendering ================= */
+  function buildStatic() {
+    // foot zones
+    $('#footZones').innerHTML = ZONES.map((z, i) => {
+      const lx = z.x + z.r + 8, anchor = 'start';
+      return `<g><circle class="zone-ring" cx="${z.x}" cy="${z.y}" r="${z.r + 2}"/>` +
+        `<circle id="zc${i}" cx="${z.x}" cy="${z.y}" r="${z.r}" style="fill:var(${z.color});fill-opacity:.12"/>` +
+        `<text class="zone-lbl" x="${lx}" y="${z.y - 3}" text-anchor="${anchor}">${z.name}</text>` +
+        `<text class="zone-pin" x="${lx}" y="${z.y + 17}" text-anchor="${anchor}" id="zt${i}">${z.pin}</text></g>`;
+    }).join('');
+    const legend = ZONES.map((z) => `<span><i class="sw" style="background:var(${z.color})"></i>${z.name}</span>`).join('');
+    $('#traceLegend').innerHTML = legend; $('#shareLegend').innerHTML = legend; $('#layerLegend').innerHTML = legend;
+    $('#shareRows').innerHTML = ZONES.map((z, i) => `<div class="share-row"><span class="nm"><i class="sw" style="background:var(${z.color})"></i>${z.name}</span>` +
+      `<div class="track"><div class="fill" id="sf${i}" style="background:var(${z.color})"></div></div><span class="pct" id="sp${i}">–</span></div>`).join('');
+    $('#actStack').innerHTML = ACTS.map((a, i) => `<i id="as${i}" style="background:var(${a.color});flex:0 0 0"></i>`).join('');
+    $('#actList').innerHTML = ACTS.map((a, i) => `<div class="act"><i class="sw" style="background:var(${a.color})"></i><b id="ab${i}">0:00</b><span>${a.label || a.key}</span></div>`).join('');
+  }
+
+  function renderLive() {
+    const e = S.engine;
+    // activity
+    const act = ACTS.find((a) => a.key === e.activity) || ACTS[3];
+    $('#nowAct').textContent = act.label || act.key;
+    $('#nowSwatch').style.background = `var(${act.color})`;
+    $('#nowFor').textContent = e.t > 0 ? `for ${fmtDur(e.t - S.actSince)}` : 'Waiting for data';
+    $('#nowSession').textContent = `Session ${fmtDur(e.t)}`;
+    // metrics
+    $('#mSteps').textContent = e.stepCount().toLocaleString();
+    $('#mStepsSub').textContent = settings.bothFeet ? `${e.footStrikes.toLocaleString()} strikes × 2 feet` : 'this foot only';
+    const cad = e.cadence();
+    $('#mCad').textContent = cad ? Math.round(cad) : '–';
+    const rs = e.recentStrides(4);
+    $('#mCadSub').textContent = rs.length ? `stride ${median(rs.map((s) => s.stride)).toFixed(2)} s` : 'steps per minute';
+    const g = e.gctMean(6);
+    $('#mGct').textContent = g && e.gaitActive() ? Math.round(g * 1000) : '–';
+    const df = median(rs.map((s) => s.df).filter((v) => v !== null));
+    $('#mGctSub').textContent = (df ? `duty factor ${df.toFixed(2)} · ` : '') + `±${Math.round(1000 / S.fs)} ms at ${S.fs} Hz`;
+    const ss = e.strikeSummary();
+    const n20 = ss.recent.heel + ss.recent.mid + ss.recent.fore;
+    $('#mStrike').textContent = ss.dominant ? STRIKE_NAME[ss.dominant] : '–';
+    $('#mStrikeSub').textContent = ss.dominant ? `${ss.recent[ss.dominant]} of last ${n20} steps` : 'first zone to load';
+    const bar = $('#mStrikeBar').children;
+    ['heel', 'mid', 'fore'].forEach((k, i) => { bar[i].style.flex = n20 ? `${ss.recent[k]} 0 0` : '1 0 0'; bar[i].style.opacity = n20 ? 1 : .25; });
+    // foot map
+    const gl = e.last.g, P = e.last.P;
+    const zmax = Math.max(0.05, e.peak * 0.7);
+    ZONES.forEach((z, i) => {
+      const v = Math.min(1, gl[i] / zmax);
+      $('#zc' + i).style.fillOpacity = (0.12 + 0.88 * v).toFixed(2);
+      $('#zt' + i).textContent = P > 0.005 ? `${z.pin} · ${Math.round(100 * gl[i] / P)}%` : z.pin;
+    });
+    // shares
+    const sh = e.rollingShare(20), has = e.steps.length > 0;
+    sh.forEach((v, i) => { $('#sf' + i).style.width = has ? (v * 100).toFixed(1) + '%' : '0'; $('#sp' + i).textContent = has ? pct(v) : '–'; });
+    // activity time
+    const tot = ACTS.reduce((a, x) => a + e.activityTime[x.key], 0);
+    ACTS.forEach((a, i) => {
+      $('#as' + i).style.flex = `${tot ? e.activityTime[a.key] : 0} 0 0`;
+      $('#ab' + i).textContent = fmtDur(e.activityTime[a.key]);
+    });
+    $('#actTotal').textContent = `${fmtDur(tot)} this session`;
+    // status strip
+    if (!$('#strip').hidden) {
+      const total = e.received + S.lost;
+      const loss = total ? (100 * S.lost / total) : 0;
+      $('#strip').innerHTML = `<span><b>${S.fs} Hz</b> sampling</span><span><b>${Math.round(1000 / S.fs)} ms</b> resolution</span>` +
+        `<span>motion sensor <b>${S.imu ? 'on' : 'not found'}</b></span>` +
+        (S.mode === 'demo' ? '<span><b>simulated</b> data</span>' : `<span><b>${loss.toFixed(1)}%</b> samples lost</span>`);
+    }
+  }
+
+  /* ---------- live trace canvas ---------- */
+  let colors = {};
+  function readColors() {
+    colors = { line: css('--line'), muted: css('--muted'), accent: css('--accent'), surface: css('--surface') };
+    ZONES.forEach((z) => { colors[z.key] = css(z.color); });
+  }
+  function drawTrace() {
+    const cv = $('#trace');
+    const ctx = cv.getContext && cv.getContext('2d');
+    if (!ctx) return;
+    const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+    if (!W || !H) return;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const tr = S.trace, h0 = tr.h, n = tr.t.length - h0;
+    const padB = 16, plotH = H - padB, win = 6;
+    const tEnd = n ? tr.t[tr.t.length - 1] : 0, t0 = tEnd - win;
+    let ymax = 0.2;
+    for (let i = h0; i < tr.t.length; i++) for (let k = 0; k < 4; k++) if (tr.g[i][k] > ymax) ymax = tr.g[i][k];
+    ymax *= 1.1;
+    const X = (t) => (t - t0) / win * W, Y = (v) => plotH - v / ymax * (plotH - 6);
+    // grid
+    ctx.strokeStyle = colors.line; ctx.lineWidth = 1;
+    for (let q = 0; q <= 2; q++) { const y = Math.round(plotH - q * (plotH - 6) / 2) + .5; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    // contact bands
+    ctx.fillStyle = colors.accent; ctx.globalAlpha = .09;
+    let start = null;
+    for (let i = h0; i <= tr.t.length; i++) {
+      const c = i < tr.t.length && tr.c[i];
+      if (c && start === null) start = tr.t[i];
+      if (!c && start !== null) { const x0 = X(start), x1 = X(tr.t[i - 1]); ctx.fillRect(x0, 0, Math.max(1, x1 - x0), plotH); start = null; }
+    }
+    ctx.globalAlpha = 1;
+    // lines
+    ctx.lineWidth = 2; ctx.lineJoin = 'round';
+    for (let k = 0; k < 4; k++) {
+      ctx.strokeStyle = colors[ZONES[k].key]; ctx.beginPath();
+      for (let i = h0; i < tr.t.length; i++) { const x = X(tr.t[i]), y = Y(tr.g[i][k]); if (i === h0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+      ctx.stroke();
+    }
+    // axis labels
+    ctx.fillStyle = colors.muted; ctx.font = '11px "IBM Plex Mono", ui-monospace, monospace'; ctx.textBaseline = 'bottom';
+    ctx.textAlign = 'left'; ctx.fillText('−6 s', 0, H);
+    ctx.textAlign = 'center'; ctx.fillText('−3 s', W / 2, H);
+    ctx.textAlign = 'right'; ctx.fillText('now', W, H);
+    if (!n) { ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Connect the insole or run the demo', W / 2, plotH / 2); }
+  }
+
+  /* ================= SESSION rendering ================= */
+  const NS = 'http://www.w3.org/2000/svg';
+  function svgSize(svg, h) {
+    const W = Math.max(280, Math.round(svg.clientWidth || svg.parentNode.clientWidth || 600));
+    svg.setAttribute('viewBox', `0 0 ${W} ${h}`); svg.setAttribute('height', h);
+    return W;
+  }
+  function niceTicks(lo, hi, n) {
+    const span = hi - lo || 1, step0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(step0)));
+    const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => span / s <= n) || 10 * mag;
+    const a = Math.floor(lo / step) * step, b = Math.ceil(hi / step) * step, out = [];
+    for (let v = a; v <= b + 1e-9; v += step) out.push(+v.toFixed(6));
+    return out;
+  }
+
+  // line chart over minutes. series: [{name, color, values:[{x,y}]}]
+  function lineChart(svg, series, opts) {
+    const H = 190, W = svgSize(svg, H), L = 44, R = 12, T = 10, B = 26;
+    const pts = series.flatMap((s) => s.values);
+    if (!pts.length) { svg.innerHTML = `<text class="empty" x="${W / 2}" y="${H / 2}" text-anchor="middle">${esc(opts.empty)}</text>`; return; }
+    const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+    const xmin = Math.min(...xs), xmax = Math.max(xmin + 1, ...xs);
+    let ylo = Math.min(...ys), yhi = Math.max(...ys);
+    const padY = Math.max((yhi - ylo) * 0.15, opts.minPad || 5); ylo = Math.max(0, ylo - padY); yhi += padY;
+    const ticks = niceTicks(ylo, yhi, 4); ylo = ticks[0]; yhi = ticks[ticks.length - 1];
+    const X = (x) => L + (x - xmin) / (xmax - xmin) * (W - L - R), Y = (y) => T + (1 - (y - ylo) / (yhi - ylo)) * (H - T - B);
+    let s = '';
+    ticks.forEach((t) => { s += `<line class="grid" x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${L - 6}" y="${Y(t) + 4}" text-anchor="end">${t}</text>`; });
+    const xt = niceTicks(xmin, xmax, Math.min(6, xmax - xmin)).filter((v) => v >= xmin && v <= xmax && Number.isInteger(v));
+    xt.forEach((t) => { s += `<text x="${X(t)}" y="${H - 8}" text-anchor="middle">${t + 1}</text>`; });
+    s += `<line class="axis" x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}"/>`;
+    series.forEach((ser) => {
+      const v = ser.values.slice().sort((a, b) => a.x - b.x);
+      if (!v.length) return;
+      // break the line where minutes are missing
+      let d = '', prev = null;
+      v.forEach((p) => { d += (prev !== null && p.x - prev === 1 ? 'L' : 'M') + X(p.x).toFixed(1) + ' ' + Y(p.y).toFixed(1); prev = p.x; });
+      s += `<path d="${d}" style="fill:none;stroke:var(${ser.color});stroke-width:2;stroke-linejoin:round"/>`;
+      v.forEach((p) => {
+        s += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="4" style="fill:var(${ser.color});stroke:var(--surface);stroke-width:2"><title>${esc(ser.name)} · minute ${p.x + 1}: ${opts.fmt(p.y)}</title></circle>`;
+      });
+      const lp = v[v.length - 1];
+      if (opts.endLabel) s += `<text class="lbl" x="${Math.min(X(lp.x) + 2, W - R)}" y="${Y(lp.y) - 9}" text-anchor="end">${opts.fmt(lp.y)}</text>`;
+    });
+    svg.innerHTML = s;
+    svg.setAttribute('aria-label', opts.aria);
+  }
+
+  // 100% stacked bars of zone share per item (vertical for minutes, horizontal for layers)
+  function shareBars(svg, items, opts) {
+    if (!items.length) { const W = svgSize(svg, 120); svg.innerHTML = `<text class="empty" x="${W / 2}" y="60" text-anchor="middle">${esc(opts.empty)}</text>`; return; }
+    if (opts.horizontal) {
+      const rowH = 30, H = items.length * (rowH + 10) + 6, W = svgSize(svg, H), L = Math.min(150, W * 0.34), R = 8;
+      let s = '';
+      items.forEach((it, j) => {
+        const y = 4 + j * (rowH + 10);
+        s += `<text class="lbl" x="${L - 10}" y="${y + rowH / 2 + 4}" text-anchor="end" style="font-family:var(--font-body);font-size:12px">${esc(it.label)}</text>`;
+        let x = L;
+        it.share.forEach((v, k) => {
+          const w = v * (W - L - R);
+          if (w <= 0) return;
+          s += `<rect x="${x}" y="${y}" width="${Math.max(0, w - 2)}" height="${rowH}" rx="3" style="fill:var(${ZONES[k].color})"><title>${esc(it.label)} · ${ZONES[k].name} ${pct(v, 1)}</title></rect>`;
+          if (w > 34) s += `<text x="${x + w / 2 - 1}" y="${y + rowH / 2 + 4}" text-anchor="middle" style="fill:var(--on-data);font-weight:500">${pct(v)}</text>`;
+          x += w;
+        });
+      });
+      svg.innerHTML = s;
+    } else {
+      const H = 200, W = svgSize(svg, H), L = 36, R = 8, T = 8, B = 26;
+      const n = items.length, slot = (W - L - R) / n, bw = Math.max(3, Math.min(34, slot - 3));
+      let s = '';
+      [0, .25, .5, .75, 1].forEach((t) => { const y = T + (1 - t) * (H - T - B); s += `<line class="grid" x1="${L}" x2="${W - R}" y1="${y}" y2="${y}"/><text x="${L - 6}" y="${y + 4}" text-anchor="end">${t * 100}%</text>`; });
+      const every = Math.ceil(n / 10);
+      items.forEach((it, j) => {
+        const x = L + j * slot + (slot - bw) / 2;
+        let y = H - B;
+        it.share.forEach((v, k) => {
+          const h = v * (H - T - B);
+          if (h <= 0) return;
+          s += `<rect x="${x}" y="${y - h}" width="${bw}" height="${Math.max(0, h - 1.5)}" style="fill:var(${ZONES[k].color})"><title>${esc(it.label)} · ${ZONES[k].name} ${pct(v, 1)}</title></rect>`;
+          y -= h;
+        });
+        if (j % every === 0) s += `<text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle">${esc(it.tick)}</text>`;
+      });
+      svg.innerHTML = s;
+    }
+    svg.setAttribute('aria-label', opts.aria);
+  }
+
+  let lastSessRender = 0;
+  function renderSession(force) {
+    if (!force && S.tab !== 'session') return;
+    const e = S.engine, sum = e.summary();
+    $('#sessTitle').textContent = S.demoSession ? 'Current session (demo)' : 'Current session';
+    $('#sessMeta').textContent = `started ${S.sessionStart.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${fmtDur(sum.duration)}`;
+    const st = sum.strike, sn = st.heel + st.mid + st.fore;
+    const stats = [
+      ['Steps', r0(sum.steps), ''], ['Cadence', r0(sum.cadence), 'spm median'],
+      ['Contact time walking', r0(sum.gctWalk && sum.gctWalk * 1000), 'ms'], ['Contact time running', r0(sum.gctRun && sum.gctRun * 1000), 'ms'],
+      ['Strike pattern', sn ? `${Math.round(100 * st.heel / sn)} / ${Math.round(100 * st.mid / sn)} / ${Math.round(100 * st.fore / sn)}` : '–', '% heel / mid / fore'],
+      ['Forefoot share', sn ? pct(sum.gaitShare[2] + sum.gaitShare[3]) : '–', 'ball + toe'],
+    ];
+    $('#sessStats').innerHTML = stats.map(([k, v, u]) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}${u ? `<small>${u}</small>` : ''}</div></div>`).join('');
+
+    const rows = sum.minutes;
+    const walk = rows.filter((r) => r.gctWalk !== null).map((r) => ({ x: r.minute, y: r.gctWalk * 1000 }));
+    const run = rows.filter((r) => r.gctRun !== null).map((r) => ({ x: r.minute, y: r.gctRun * 1000 }));
+    lineChart($('#chGct'), [{ name: 'Walking', color: '--a-walk', values: walk }, { name: 'Running', color: '--a-run', values: run }],
+      { empty: 'Contact times appear after the first minute of walking or running', fmt: (v) => Math.round(v) + ' ms', aria: 'Contact time by minute', minPad: 20 });
+    lineChart($('#chCad'), [{ name: 'Cadence', color: '--accent', values: rows.filter((r) => r.cadence !== null).map((r) => ({ x: r.minute, y: r.cadence })) }],
+      { empty: 'Cadence appears once strides are detected', fmt: (v) => Math.round(v) + ' spm', aria: 'Cadence by minute', endLabel: true, minPad: 6 });
+    shareBars($('#chShare'), rows.filter((r) => r.gaitContacts > 0).map((r) => ({ label: `Minute ${r.minute + 1}`, tick: String(r.minute + 1), share: r.share })),
+      { empty: 'Load share appears once steps are detected', aria: 'Load share by minute' });
+    renderFatigue(sum.fatigue);
+    renderMinuteTable(rows);
+  }
+
+  function renderFatigue(f) {
+    const body = $('#fatBody');
+    if (!f.ready) {
+      $('#fatMeta').textContent = '';
+      body.innerHTML = `<p class="note">Needs at least 4 minutes of the same activity (walking or running) with steady steps. So far: ${f.activeMinutes} minute${f.activeMinutes === 1 ? '' : 's'}. The comparison sets your first minutes against your latest ones.</p>`;
+      return;
+    }
+    $('#fatMeta').textContent = `${f.type.toLowerCase()} · first ${f.window} vs last ${f.window} min`;
+    const rows = [
+      { k: 'Contact time', m: f.gct, fmt: (v) => Math.round(v * 1000) + ' ms', rel: true, watch: (d, m) => d / m.early > 0.04, why: 'longer contact' },
+      { k: 'Cadence', m: f.cadence, fmt: (v) => Math.round(v) + ' spm', rel: true, watch: (d, m) => d / m.early < -0.03, why: 'slower turnover' },
+      { k: 'Forefoot share', m: f.forefoot, fmt: (v) => pct(v, 1), pts: true, watch: (d) => Math.abs(d) > 0.04, why: 'load moved' },
+      { k: 'Heel share', m: f.heel, fmt: (v) => pct(v, 1), pts: true, watch: (d) => Math.abs(d) > 0.04, why: 'load moved' },
+      { k: 'Stride variability', m: f.strideCV, fmt: (v) => pct(v, 1), pts: true, watch: (d) => d > 0.01, why: 'less steady' },
+      { k: 'Load per step', m: f.stepLoad, fmt: (v) => v.toFixed(3), rel: true, watch: (d, m) => Math.abs(d / m.early) > 0.08, why: 'load changed' },
+    ];
+    let flagged = 0;
+    const tr = rows.map((r) => {
+      const m = r.m;
+      if (m.early === null || m.late === null) return `<tr><td>${r.k}</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td></td></tr>`;
+      const d = m.delta;
+      const change = r.pts ? `${d >= 0 ? '+' : '−'}${Math.abs(d * 100).toFixed(1)} pts` : `${d >= 0 ? '+' : '−'}${Math.abs(100 * d / (m.early || 1)).toFixed(1)}%`;
+      const w = r.watch(d, m);
+      if (w) flagged++;
+      return `<tr><td>${r.k}</td><td class="n">${r.fmt(m.early)}</td><td class="n">${r.fmt(m.late)}</td><td class="n">${change}</td>` +
+        `<td>${w ? `<span class="chip watch">▲ ${r.why}</span>` : '<span class="chip ok">● steady</span>'}</td></tr>`;
+    }).join('');
+    body.innerHTML = `<div class="scroll-x"><table class="fat"><thead><tr><th>Measure</th><th style="text-align:right">Early</th><th style="text-align:right">Latest</th><th style="text-align:right">Change</th><th>Flag</th></tr></thead><tbody>${tr}</tbody></table></div>` +
+      `<p class="note" style="margin-top:10px">${flagged >= 2 ? 'Several measures moved together, a pattern that often comes with fatigue.' : 'Movement in one measure alone is usually pace or terrain, not fatigue.'} These are trend cues for your own comparisons, not a medical assessment.</p>`;
+  }
+
+  function renderMinuteTable(rows) {
+    if ($('#minTableWrap').hidden) return;
+    const head = '<thead><tr><th>Min</th><th>Steps</th><th>Cadence</th><th>GCT walk</th><th>GCT run</th><th>Heel</th><th>Arch</th><th>Ball</th><th>Toe</th><th>Stand</th><th>Walk</th><th>Run</th></tr></thead>';
+    const body = rows.map((r) => `<tr><td>${r.minute + 1}</td><td>${r.steps}</td><td>${r0(r.cadence)}</td><td>${r0(r.gctWalk && r.gctWalk * 1000)}</td><td>${r0(r.gctRun && r.gctRun * 1000)}</td>` +
+      r.share.map((v) => `<td>${r.gaitContacts ? pct(v) : '–'}</td>`).join('') +
+      `<td>${Math.round(r.act.Standing)}s</td><td>${Math.round(r.act.Walking)}s</td><td>${Math.round(r.act.Running)}s</td></tr>`).join('');
+    $('#minTable').innerHTML = head + '<tbody>' + body + '</tbody>';
+  }
+
+  /* ---------- exports ---------- */
+  function csvFor(kind) {
+    const e = S.engine;
+    if (kind === 'steps') {
+      const out = ['t_s,gait_type,contact_ms,stride_s,duty_factor,strike,heel_share,arch_share,ball_share,toe_share,peak_accel_g'];
+      e.steps.forEach((s) => {
+        const tot = s.impulse.reduce((a, b) => a + b, 0) || 1;
+        out.push([s.tOn.toFixed(3), s.type, Math.round(s.gct * 1000), s.stride === null ? '' : s.stride.toFixed(3), s.df === null ? '' : s.df.toFixed(3), s.strike]
+          .concat(s.impulse.map((v) => (v / tot).toFixed(4)), [s.accPeak === null ? '' : s.accPeak.toFixed(2)]).join(','));
+      });
+      return out.join('\n');
+    }
+    if (kind === 'minutes') {
+      const out = ['minute,steps,cadence_spm,gct_walk_ms,gct_run_ms,stride_cv,heel_share,arch_share,ball_share,toe_share,heel_strikes,mid_strikes,fore_strikes,standing_s,walking_s,running_s,off_foot_s'];
+      e.minuteRows().forEach((r) => {
+        const f = (v, k = 1, d = 0) => v === null ? '' : (v * k).toFixed(d);
+        out.push([r.minute + 1, r.steps, f(r.cadence), f(r.gctWalk, 1000), f(r.gctRun, 1000), f(r.strideCV, 1, 4)]
+          .concat(r.share.map((v) => v.toFixed(4)), [r.strike.heel, r.strike.mid, r.strike.fore],
+            ['Standing', 'Walking', 'Running', 'Unloaded'].map((k) => r.act[k].toFixed(1))).join(','));
+      });
+      return out.join('\n');
+    }
+    return S.raw.toCSV();
+  }
+  function fileName(kind) {
+    const d = S.sessionStart, pad = (n) => String(n).padStart(2, '0');
+    const layer = ($('#layer').value.trim() || 'session').replace(/[^\w-]+/g, '-').slice(0, 30);
+    return `insole_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}_${layer}_${kind}.csv`;
+  }
+  function doExport(kind, how) {
+    if (!S.engine.t) { toast('Nothing recorded yet'); return; }
+    const text = csvFor(kind);
+    if (how === 'copy') {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => toast(`Copied ${text.split('\n').length - 1} rows`), () => toast('Copy was blocked here. Use Download instead.'));
+      } else toast('Copy isn’t available here. Use Download instead.');
+      return;
+    }
+    if (S.downloads) {                                   // inside claude.ai: the viewer confirms the save
+      S.downloads.save({ filename: fileName(kind), data: new Blob([text], { type: 'text/csv' }) })
+        .then(() => toast('Saved ' + fileName(kind)))
+        .catch((err) => { if (!err || err.code !== 'declined') toast('Download isn’t available here. Use Copy instead.'); });
+      return;
+    }
+    try {                                                // hosted copy: a normal browser download
+      const url = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
+      const a = document.createElement('a'); a.href = url; a.download = fileName(kind);
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      toast('Download started. If nothing arrives, use Copy.');
+    } catch (err) { toast('Download was blocked here. Use Copy instead.'); }
+  }
+
+  /* ---------- save / restart ---------- */
+  function sessionRecord(eng, start, layer, notes, source, fs) {
+    const sum = eng.summary();
+    return {
+      id: 's' + start.getTime() + Math.floor(Math.random() * 1000), start: start.toISOString(), duration: sum.duration,
+      layer: layer || 'Unlabelled', notes: notes || '', source, fs,
+      steps: sum.steps, cadence: sum.cadence, gctWalk: sum.gctWalk, gctRun: sum.gctRun, strike: sum.strike,
+      activityTime: sum.activityTime, gaitShare: sum.gaitShare, standShare: sum.standShare,
+      fatigue: sum.fatigue.ready ? { type: sum.fatigue.type, gct: sum.fatigue.gct.delta, cadence: sum.fatigue.cadence.delta, forefoot: sum.fatigue.forefoot.delta } : null,
+    };
+  }
+  function saveCurrent() {
+    const e = S.engine;
+    if (e.t < 20) { toast('Record at least 20 seconds first'); return; }
+    sessions.push(sessionRecord(e, S.sessionStart, $('#layer').value.trim(), $('#notes').value.trim(), S.demoSession ? 'demo' : 'insole', S.fs));
+    saveSessions();
+    toast('Session saved to Trends');
+    newSession(S.demoSession);
+    renderTrends(); updateLayerList();
+  }
+
+  // two-tap confirm (the viewer has no confirm() dialog)
+  function armed(btn, label, run) {
+    if (btn.dataset.armed === '1') { btn.dataset.armed = ''; btn.textContent = btn.dataset.orig; run(); return; }
+    btn.dataset.orig = btn.textContent; btn.dataset.armed = '1'; btn.textContent = label;
+    setTimeout(() => { if (btn.dataset.armed === '1') { btn.dataset.armed = ''; btn.textContent = btn.dataset.orig; } }, 3500);
+  }
+
+  /* ================= TRENDS ================= */
+  function renderTrends() {
+    const list = sessions.slice().sort((a, b) => b.start.localeCompare(a.start));
+    $('#sessCount').textContent = list.length ? `${list.length} saved` : '';
+    if (!list.length) {
+      $('#sessList').innerHTML = `<div class="empty-state"><p class="note">No saved sessions yet. Record a walk or run, label the insole layer on the Session tab and tap Save session. To see how this page reads with data, add a set of clearly marked example sessions.</p><button class="btn" id="btnExamples" type="button">Add example sessions</button></div>`;
+      $('#btnExamples').addEventListener('click', addExamples);
+    } else {
+      $('#sessList').innerHTML = list.map((s) => {
+        const d = new Date(s.start), st = s.strike, n = st.heel + st.mid + st.fore;
+        const dom = n ? Object.keys(st).sort((a, b) => st[b] - st[a])[0] : null;
+        const tag = s.source === 'example' ? '<span class="tag">Example</span>' : s.source === 'demo' ? '<span class="tag">Demo</span>' : '';
+        return `<div class="sess-row"><div><div class="when">${d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })} · ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}<span class="tag">${esc(s.layer)}</span>${tag}</div>` +
+          `<div class="meta">${fmtDur(s.duration)} · ${r0(s.steps)} steps · ${s.cadence ? Math.round(s.cadence) + ' spm' : 'no cadence'}${dom ? ` · ${STRIKE_NAME[dom].toLowerCase()} strike ${Math.round(100 * st[dom] / n)}%` : ''}${s.notes ? ' · ' + esc(s.notes) : ''}</div></div>` +
+          `<button class="btn small danger" data-del="${s.id}" type="button">Delete</button>` +
+          `<div class="minibar" aria-label="Load share">${s.gaitShare.map((v, k) => `<i style="flex:${v} 0 0;background:var(${ZONES[k].color})" title="${ZONES[k].name} ${pct(v)}"></i>`).join('')}</div></div>`;
+      }).join('');
+      $$('#sessList [data-del]').forEach((b) => b.addEventListener('click', () => armed(b, 'Tap again to delete', () => {
+        sessions = sessions.filter((s) => s.id !== b.dataset.del); saveSessions(); renderTrends(); updateLayerList();
+      })));
+    }
+    // by layer
+    const groups = {};
+    list.forEach((s) => { (groups[s.layer] = groups[s.layer] || []).push(s); });
+    const layers = Object.keys(groups).sort();
+    const items = layers.map((l) => {
+      const g = groups[l], sh = [0, 1, 2, 3].map((k) => mean(g.map((s) => s.gaitShare[k])));
+      return { label: l, share: sh, n: g.length, g };
+    });
+    shareBars($('#chLayer'), items, { horizontal: true, empty: 'Save sessions with a layer label to compare layers', aria: 'Load share by insole layer' });
+    $('#layerTable').innerHTML = items.length ? '<thead><tr><th>Layer</th><th>Sessions</th><th>Cadence</th><th>GCT walk</th><th>GCT run</th><th>Heel strike</th><th>Forefoot</th></tr></thead><tbody>' +
+      items.map((it) => {
+        const avg = (fn) => { const v = it.g.map(fn).filter((x) => x !== null && x !== undefined && !isNaN(x)); return v.length ? mean(v) : null; };
+        const hs = avg((s) => { const n = s.strike.heel + s.strike.mid + s.strike.fore; return n ? s.strike.heel / n : null; });
+        return `<tr><td>${esc(it.label)}</td><td>${it.n}</td><td>${r0(avg((s) => s.cadence))}</td><td>${r0(avg((s) => s.gctWalk && s.gctWalk * 1000))}</td><td>${r0(avg((s) => s.gctRun && s.gctRun * 1000))}</td><td>${pct(hs)}</td><td>${pct(it.share[2] + it.share[3])}</td></tr>`;
+      }).join('') + '</tbody>' : '';
+    renderTod(list);
+  }
+
+  function renderTod(list) {
+    const svg = $('#chTod'), H = 210, W = svgSize(svg, H), L = 44, R = 12, T = 10, B = 26;
+    const pts = list.filter((s) => s.strike.heel + s.strike.mid + s.strike.fore > 0).map((s) => {
+      const d = new Date(s.start); return { x: d.getHours() + d.getMinutes() / 60, y: (s.gaitShare[2] + s.gaitShare[3]) * 100, s };
+    });
+    if (!pts.length) { svg.innerHTML = `<text class="empty" x="${W / 2}" y="${H / 2}" text-anchor="middle">Each saved session becomes a dot here</text>`; return; }
+    let ylo = Math.min(...pts.map((p) => p.y)), yhi = Math.max(...pts.map((p) => p.y));
+    const ticks = niceTicks(Math.max(0, ylo - 5), Math.min(100, yhi + 5), 4); ylo = ticks[0]; yhi = ticks[ticks.length - 1];
+    const X = (h) => L + (h - 5) / 19 * (W - L - R), Y = (v) => T + (1 - (v - ylo) / (yhi - ylo || 1)) * (H - T - B);
+    let s = '';
+    ticks.forEach((t) => { s += `<line class="grid" x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${L - 6}" y="${Y(t) + 4}" text-anchor="end">${t}%</text>`; });
+    [6, 9, 12, 15, 18, 21, 24].forEach((h) => { s += `<text x="${X(h)}" y="${H - 8}" text-anchor="middle">${h === 24 ? '24:00' : String(h).padStart(2, '0') + ':00'}</text>`; });
+    s += `<line class="axis" x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}"/>`;
+    pts.forEach((p) => {
+      const t = new Date(p.s.start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      s += `<circle cx="${X(Math.min(24, Math.max(5, p.x)))}" cy="${Y(p.y)}" r="6" style="fill:var(--accent);fill-opacity:.85;stroke:var(--surface);stroke-width:2"><title>${esc(p.s.layer)} · ${t} · forefoot ${p.y.toFixed(1)}%</title></circle>`;
+    });
+    svg.innerHTML = s;
+    svg.setAttribute('aria-label', 'Forefoot share by time of day');
+  }
+
+  // fast offline generation of marked example sessions
+  function addExamples() {
+    const btn = $('#btnExamples'); if (btn) { btn.disabled = true; btn.textContent = 'Generating…'; }
+    const plan = [
+      { layer: 'No layer', day: 3, hour: 8, min: 5, z: [1, 1, 1, 1], f: 0 },
+      { layer: 'No layer', day: 3, hour: 19, min: 40, z: [1, 1, 1, 1], f: 0.8 },
+      { layer: 'Foam 3 mm', day: 2, hour: 9, min: 10, z: [1.0, 1.45, 0.95, 1], f: 0.1 },
+      { layer: 'Foam 3 mm', day: 2, hour: 18, min: 25, z: [1.0, 1.45, 0.95, 1], f: 0.7 },
+      { layer: 'Gel 5 mm', day: 1, hour: 12, min: 30, z: [0.8, 1.1, 1.05, 1], f: 0.3 },
+      { layer: 'Gel 5 mm', day: 1, hour: 20, min: 15, z: [0.8, 1.1, 1.05, 1], f: 0.9 },
+    ];
+    let i = 0;
+    const step = () => {
+      if (i >= plan.length) { saveSessions(); renderTrends(); updateLayerList(); toast('Added 6 example sessions'); return; }
+      const p = plan[i++], fs = 100;
+      const sim = new InsoleSim({ fs, loop: false, seed: 11 + i * 7, zoneScale: p.z, resistorsK: [10, 10, 10, 10], scenario: [
+        { mode: 'stand', dur: 15 }, { mode: 'walk', dur: 150, strike: 'heel', fatigue: p.f * 0.5 },
+        { mode: 'run', dur: 240, strike: p.f > 0.6 ? 'fore' : 'mid', fatigue: p.f }, { mode: 'walk', dur: 90, strike: 'heel', fatigue: p.f },
+        { mode: 'stand', dur: 20 }] });
+      const eng = new GaitEngine({ resistorsK: [10, 10, 10, 10], bothFeet: true });
+      let s; while ((s = sim.next())) eng.push(s.f, s.a, 1 / fs);
+      const d = new Date(); d.setDate(d.getDate() - p.day); d.setHours(p.hour, p.min, 0, 0);
+      sessions.push(sessionRecord(eng, d, p.layer, 'example data', 'example', fs));
+      setTimeout(step, 0);
+    };
+    step();
+  }
+
+  function updateLayerList() {
+    const layers = Array.from(new Set(sessions.map((s) => s.layer))).sort();
+    $('#layerList').innerHTML = layers.map((l) => `<option value="${esc(l)}"></option>`).join('');
+  }
+
+  /* ================= SETUP ================= */
+  function renderSetup() {
+    $('#mapTable').innerHTML = '<thead><tr><th>Zone</th><th>Pin</th><th>Pull-down kΩ</th><th>Live (0–1023)</th></tr></thead><tbody>' +
+      ZONES.map((z, i) => `<tr><td><span class="nm" style="display:inline-flex;gap:6px;align-items:center"><i class="sw" style="background:var(${z.color})"></i>${z.name}</span></td>` +
+        `<td class="mono">${z.pin}</td><td><input class="input num" id="res${i}" type="number" min="0.1" step="0.1" value="${settings.resistorsK[i]}" aria-label="${z.name} resistor in kilohms"></td>` +
+        `<td><div style="display:flex;gap:8px;align-items:center"><span class="mono num" id="raw${i}" style="min-width:36px">–</span><div class="rawbar" style="flex:1"><i id="rb${i}" style="background:var(${z.color})"></i></div></div></td></tr>`).join('') +
+      `<tr><td>Motion</td><td class="mono">D4 / D5</td><td class="note">I2C SDA / SCL</td><td class="mono" id="imuLive">–</td></tr></tbody>`;
+    ZONES.forEach((z, i) => $('#res' + i).addEventListener('change', (ev) => {
+      const v = parseFloat(ev.target.value);
+      if (v > 0) { settings.resistorsK[i] = v; saveSettings(); S.engine.setOptions(engineOpts(S.demoSession)); }
+      else ev.target.value = settings.resistorsK[i];
+    }));
+    $('#zeroVals').textContent = settings.zeroRaw.some((v) => v) ? `Zero: ${settings.zeroRaw.join(' · ')}` : 'Not zeroed yet (assumes 0)';
+    $('#standVal').textContent = settings.standRef ? `Reference load ${settings.standRef.toFixed(3)}` : 'Not measured yet (learned from your walking)';
+    $$('#rateSeg button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.v === settings.rate)));
+    $('#rateNote').textContent = settings.rate === 200 ? '200 Hz gives 5 ms contact-time resolution and twice the radio traffic.' : '100 Hz gives 10 ms contact-time resolution.';
+    $('#bothFeet').checked = settings.bothFeet;
+    $('#onFrac').value = settings.onFrac; $('#offFrac').value = settings.offFrac; $('#runDF').value = settings.runDutyFactor;
+  }
+  function renderSetupLive() {
+    if (S.tab !== 'setup') return;
+    const raw = S.engine.last.raw || [0, 0, 0, 0];
+    ZONES.forEach((z, i) => {
+      const el = $('#raw' + i); if (!el) return;
+      el.textContent = S.engine.t ? raw[i] : '–';
+      $('#rb' + i).style.width = (100 * raw[i] / 1023).toFixed(1) + '%';
+    });
+    const a = S.engine.last.amag;
+    $('#imuLive').textContent = a === null || a === undefined ? 'not found' : `|a| ${a.toFixed(2)} g`;
+  }
+
+  /* ================= wiring ================= */
+  function selectTab(name) {
+    S.tab = name;
+    $$('.tabbar [role="tab"]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
+    $$('.tab').forEach((t) => { t.hidden = t.id !== 'tab-' + name; });
+    if (name === 'session') renderSession(true);
+    if (name === 'trends') renderTrends();
+    if (name === 'setup') renderSetup();
+    window.scrollTo({ top: 0 });
+  }
+
+  function wire() {
+    $$('.tabbar [role="tab"]').forEach((b) => b.addEventListener('click', () => selectTab(b.dataset.tab)));
+    $('#btnConnect').addEventListener('click', () => (S.mode === 'ble' || S.mode === 'reconnecting') ? disconnectBle() : connectBle());
+    $('#btnDemo').addEventListener('click', () => S.mode === 'demo' ? stopDemo() : startDemo());
+    $$('#demoSpeed button').forEach((b) => b.addEventListener('click', () => {
+      S.demoSpeed = +b.dataset.v; $$('#demoSpeed button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    }));
+    $('#btnSave').addEventListener('click', saveCurrent);
+    $('#btnRestart').addEventListener('click', (ev) => armed(ev.currentTarget, 'Tap again to clear', () => { newSession(S.demoSession); toast('Started a new session'); }));
+    $('#btnTable').addEventListener('click', (ev) => {
+      const w = $('#minTableWrap'); w.hidden = !w.hidden;
+      ev.currentTarget.textContent = w.hidden ? 'Show table' : 'Hide table'; ev.currentTarget.setAttribute('aria-expanded', String(!w.hidden));
+      renderMinuteTable(S.engine.minuteRows());
+    });
+    $$('[data-exp]').forEach((b) => b.addEventListener('click', () => doExport(b.dataset.exp, b.dataset.act)));
+    $('#btnZero').addEventListener('click', () => startCalib('zero'));
+    $('#btnStand').addEventListener('click', () => startCalib('stand'));
+    $$('#rateSeg button').forEach((b) => b.addEventListener('click', () => {
+      settings.rate = +b.dataset.v; saveSettings(); renderSetup();
+      if (S.mode === 'ble') { sendRate(settings.rate); toast(`Insole set to ${settings.rate} Hz`); }
+      if (S.mode === 'demo') { stopDemo(); startDemo(); }
+    }));
+    $('#bothFeet').addEventListener('change', (ev) => { settings.bothFeet = ev.target.checked; saveSettings(); S.engine.setOptions({ bothFeet: settings.bothFeet }); });
+    const num = (id, key, lo, hi) => $(id).addEventListener('change', (ev) => {
+      const v = parseFloat(ev.target.value);
+      if (v >= lo && v <= hi) { settings[key] = v; saveSettings(); S.engine.setOptions(engineOpts(S.demoSession)); }
+      else ev.target.value = settings[key];
+    });
+    num('#onFrac', 'onFrac', 0.05, 0.6); num('#offFrac', 'offFrac', 0.01, 0.4); num('#runDF', 'runDutyFactor', 0.2, 0.7);
+    $('#btnDefaults').addEventListener('click', () => {
+      Object.assign(settings, { onFrac: DEFAULTS.onFrac, offFrac: DEFAULTS.offFrac, runDutyFactor: DEFAULTS.runDutyFactor });
+      saveSettings(); S.engine.setOptions(engineOpts(S.demoSession)); renderSetup(); toast('Detection reset to defaults');
+    });
+    $('#btnClear').addEventListener('click', (ev) => armed(ev.currentTarget, 'Tap again to delete everything', () => {
+      sessions = []; saveSessions(); renderTrends(); updateLayerList(); $('#clearNote').textContent = 'All saved sessions deleted.';
+    }));
+    const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+    if (mq && mq.addEventListener) mq.addEventListener('change', () => { readColors(); renderSession(); renderTrends(); });
+    new MutationObserver(() => { readColors(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { renderSession(); if (S.tab === 'trends') renderTrends(); }, 200); });
+  }
+
+  /* ================= main loop ================= */
+  let lastDom = 0;
+  function frame(now) {
+    if (S.tab === 'live') drawTrace();
+    if (now - lastDom > 120) {
+      lastDom = now;
+      if (S.tab === 'live') renderLive();
+      renderSetupLive();
+      if (S.tab === 'session' && now - lastSessRender > 1500) { lastSessRender = now; renderSession(); }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function init() {
+    if (window.claude && typeof window.claude.use === 'function') {
+      window.claude.use('downloads').then((d) => { S.downloads = d; }).catch(() => {});
+    }
+    buildStatic(); readColors(); wire(); setMode('idle'); updateLayerList(); renderSetup();
+    // open in a working state: run the clearly-labelled demo until a real insole has been used here
+    if (!settings.everConnected) startDemo();
+    renderLive();
+    requestAnimationFrame(frame);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+</script>
+
+<script>if('serviceWorker' in navigator && location.protocol.indexOf('http')===0){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
+</body>
+</html>
