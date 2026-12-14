@@ -1048,6 +1048,12 @@ ol.steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13
     DATA: '6e1f0002-5a4d-4c3b-9b2a-1f2e3d4c5b6a',
     CMD: '6e1f0003-5a4d-4c3b-9b2a-1f2e3d4c5b6a',
   };
+  /* Which firmware channel feeds each zone, in the order Heel, Arch, Ball, Toe.
+     The insole's wiring has arch and toe swapped (firmware "arch" = toe sensor, firmware "toe" = arch sensor),
+     so they are swapped back here. If the wiring changes, edit this line only. Normal order is [0, 1, 2, 3]. */
+  const SENSOR_ORDER = [0, 3, 2, 1];
+  const remap = (f) => SENSOR_ORDER.map((k) => f[k]);
+
   const ZONES = [
     { key: 'heel', name: 'Heel', pin: 'A0', color: '--z-heel', x: 100, y: 368, r: 30 },
     { key: 'arch', name: 'Arch', pin: 'A1', color: '--z-arch', x: 124, y: 268, r: 20 },
@@ -1220,14 +1226,27 @@ ol.steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13
   }
 
   async function openGatt() {
-    const server = await S.device.gatt.connect();
-    const svc = await server.getPrimaryService(BLE.SVC);
+    // The ESP32 sometimes drops the link right after connecting; retry a few times before giving up.
+    let svc, lastErr;
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      try {
+        const server = S.device.gatt.connected ? S.device.gatt : await S.device.gatt.connect();
+        await sleep(300);                                  // let the link settle before asking for services
+        svc = await server.getPrimaryService(BLE.SVC);
+        break;
+      } catch (e) {
+        lastErr = e;
+        try { if (S.device.gatt.connected) S.device.gatt.disconnect(); } catch (_) {}
+        await sleep(600 * attempt);
+      }
+    }
+    if (!svc) throw lastErr;
     const data = await svc.getCharacteristic(BLE.DATA);
     const cmd = await svc.getCharacteristic(BLE.CMD);
     S.chars = { data, cmd };
     data.addEventListener('characteristicvaluechanged', onPacket);   // same handler is never added twice
     await data.startNotifications();
-    S.lastSeq = null;
+    S.lastSeq = null; S.lastTextT = 0; S.textScale12 = false; S.textRate = 0;
     await sendRate(settings.rate);
     setMode('ble');
   }
@@ -1236,8 +1255,8 @@ ol.steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13
     S.chars = null;
     if (S.userDisconnect) { S.userDisconnect = false; setMode('idle'); return; }
     setMode('reconnecting');
-    for (let i = 1; i <= 4; i++) {
-      await sleep(700 * i);
+    for (let i = 1; i <= 6; i++) {                      // ~15 s: long enough for an ESP32 reboot
+      await sleep(Math.min(700 * i, 3000));
       if (S.mode !== 'reconnecting') return;
       try { await openGatt(); toast('Reconnected'); return; } catch (e) { /* try again */ }
     }
@@ -1258,9 +1277,32 @@ ol.steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13
     } catch (e) { try { await S.chars.cmd.writeValue(v); } catch (_) { toast('The insole didn’t accept the rate change'); } }
   }
 
+  /* Text packets from the ESP32 firmware: "heel:N,arch:N,ball:N,toe:N".
+     The binary v1 header byte is never 'h' (0x68), so the two formats can't be confused.
+     ESP32 readings are 12-bit (0-4095); once a value above 1023 is seen they are scaled to 10-bit. */
+  function onTextPacket(dv) {
+    const txt = new TextDecoder().decode(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength));
+    const m = /heel:(\d+),arch:(\d+),ball:(\d+),toe:(\d+)/.exec(txt);
+    if (!m) return;
+    let f = [m[1], m[2], m[3], m[4]].map(Number);
+    if (f.some(v => v > 1023)) S.textScale12 = true;
+    if (S.textScale12) f = f.map(v => Math.min(1023, v >> 2));
+    const now = performance.now();
+    let dt = S.lastTextT ? (now - S.lastTextT) / 1000 : 1 / (settings.rate || 100);
+    if (!(dt > 0) || dt > 0.5) dt = 1 / (settings.rate || 100);
+    S.lastTextT = now;
+    S.packets++;
+    S.textRate = S.textRate ? 0.95 * S.textRate + 0.05 / dt : 1 / dt;   // smoothed, for the Hz readout
+    S.fs = Math.max(1, Math.round(S.textRate));
+    S.imu = false;
+    ingest(remap(f), null, dt);
+  }
+
   function onPacket(ev) {
     const dv = ev.target.value;
-    if (!dv || dv.byteLength < 19) return;
+    if (!dv || !dv.byteLength) return;
+    if (dv.getUint8(0) === 0x68) { onTextPacket(dv); return; }
+    if (dv.byteLength < 19) return;
     const p = decodePacket(dv);
     S.packets++;
     if (p.fs !== S.fs) { S.fs = p.fs; S.lastSeq = null; }
@@ -1271,7 +1313,7 @@ ol.steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13
       if (gap > 0 && gap < 2000) { S.lost += gap; S.engine.skip(gap * dt); }
     }
     S.lastSeq = p.seq;
-    for (const s of p.samples) ingest(s.f, p.imu ? s.a : null, dt);
+    for (const s of p.samples) ingest(remap(s.f), p.imu ? s.a : null, dt);
   }
 
   /* ================= demo ================= */
