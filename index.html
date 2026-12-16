@@ -405,6 +405,7 @@ ol.steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13
   </div>
   <div class="card">
     <div class="card-h"><h2>Saved sessions</h2><span class="eyebrow" id="sessCount"></span></div>
+    <div class="row" style="margin-bottom:10px"><button class="btn small" id="btnSessDl" type="button">Download all as CSV</button><button class="btn small" id="btnSessCopy" type="button">Copy all</button><span class="note">One row per saved session: steps, cadence, contact time, time in each activity and load share by zone</span></div>
     <div class="sess" id="sessList"></div>
   </div>
 </section>
@@ -1672,7 +1673,10 @@ ol.steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13
   }
   function doExport(kind, how) {
     if (!S.engine.t) { toast('Nothing recorded yet'); return; }
-    const text = csvFor(kind);
+    deliver(csvFor(kind), fileName(kind), how);
+  }
+  // copy or download one CSV text
+  function deliver(text, name, how) {
     if (how === 'copy') {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text).then(() => toast(`Copied ${text.split('\n').length - 1} rows`), () => toast('Copy was blocked here. Use Download instead.'));
@@ -1680,18 +1684,40 @@ ol.steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13
       return;
     }
     if (S.downloads) {                                   // inside claude.ai: the viewer confirms the save
-      S.downloads.save({ filename: fileName(kind), data: new Blob([text], { type: 'text/csv' }) })
-        .then(() => toast('Saved ' + fileName(kind)))
+      S.downloads.save({ filename: name, data: new Blob([text], { type: 'text/csv' }) })
+        .then(() => toast('Saved ' + name))
         .catch((err) => { if (!err || err.code !== 'declined') toast('Download isn’t available here. Use Copy instead.'); });
       return;
     }
     try {                                                // hosted copy: a normal browser download
       const url = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
-      const a = document.createElement('a'); a.href = url; a.download = fileName(kind);
+      const a = document.createElement('a'); a.href = url; a.download = name;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
       toast('Download started. If nothing arrives, use Copy.');
     } catch (err) { toast('Download was blocked here. Use Copy instead.'); }
+  }
+
+  /* ---------- all saved sessions as one CSV ---------- */
+  function sessionsCSV() {
+    const q = (v) => { const t = String(v == null ? '' : v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+    const n = (v, k = 1, d = 0) => (v === null || v === undefined || !isFinite(v)) ? '' : (v * k).toFixed(d);
+    const head = ['session_start', 'duration_s', 'layer', 'notes', 'source', 'sample_rate_hz', 'steps', 'cadence_spm', 'gct_walk_ms', 'gct_run_ms',
+      'heel_strikes', 'mid_strikes', 'fore_strikes', 'standing_s', 'walking_s', 'running_s', 'off_foot_s',
+      'gait_heel_share', 'gait_arch_share', 'gait_ball_share', 'gait_toe_share',
+      'stand_heel_share', 'stand_arch_share', 'stand_ball_share', 'stand_toe_share'];
+    const rows = sessions.slice().sort((a, b) => a.start.localeCompare(b.start)).map((x) => {
+      const at = x.activityTime || {}, st = x.strike || {}, g = x.gaitShare || [], sd = x.standShare || [];
+      return [q(x.start), n(x.duration, 1, 1), q(x.layer), q(x.notes), q(x.source), n(x.fs), n(x.steps), n(x.cadence), n(x.gctWalk, 1000), n(x.gctRun, 1000),
+        n(st.heel), n(st.mid), n(st.fore), n(at.Standing, 1, 1), n(at.Walking, 1, 1), n(at.Running, 1, 1), n(at.Unloaded, 1, 1)]
+        .concat([0, 1, 2, 3].map((k) => n(g[k], 1, 4)), [0, 1, 2, 3].map((k) => n(sd[k], 1, 4))).join(',');
+    });
+    return [head.join(',')].concat(rows).join('\n');
+  }
+  function exportSessions(how) {
+    if (!sessions.length) { toast('No saved sessions yet'); return; }
+    const d = new Date(), pad = (v) => String(v).padStart(2, '0');
+    deliver(sessionsCSV(), `insole_saved-sessions_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}.csv`, how);
   }
 
   /* ---------- save / restart ---------- */
@@ -1710,8 +1736,11 @@ ol.steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13
     if (e.t < 20) { toast('Record at least 20 seconds first'); return; }
     sessions.push(sessionRecord(e, S.sessionStart, $('#layer').value.trim(), $('#notes').value.trim(), S.demoSession ? 'demo' : 'insole', S.fs));
     saveSessions();
-    toast('Session saved to Trends');
+    // keep the full per-step and per-minute data: download both CSVs before the session is cleared
+    const files = ['steps', 'minutes'].map((k) => [csvFor(k), fileName(k)]);
     newSession(S.demoSession);
+    toast('Session saved. Downloading its Steps and Minutes CSVs');
+    files.forEach(([text, name], i) => setTimeout(() => deliver(text, name, 'dl'), 300 + i * 1200));
     renderTrends(); updateLayerList();
   }
 
@@ -1872,6 +1901,8 @@ ol.steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13
       renderMinuteTable(S.engine.minuteRows());
     });
     $$('[data-exp]').forEach((b) => b.addEventListener('click', () => doExport(b.dataset.exp, b.dataset.act)));
+    $('#btnSessDl').addEventListener('click', () => exportSessions('dl'));
+    $('#btnSessCopy').addEventListener('click', () => exportSessions('copy'));
     $('#btnZero').addEventListener('click', () => startCalib('zero'));
     $('#btnStand').addEventListener('click', () => startCalib('stand'));
     $$('#rateSeg button').forEach((b) => b.addEventListener('click', () => {

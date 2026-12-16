@@ -1,5 +1,5 @@
 // Offline cache for Smart Insole. Bump VERSION when you upload a new index.html.
-const VERSION = 'insole-v2';
+const VERSION = 'insole-v3';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
